@@ -1,0 +1,3667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Neon Stunt Racer</title>
+    <!-- Tailwind CSS for crisp UI overlays -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 for 3D Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js for procedural synthesizer engine and sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Orbitron & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050811;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Glassmorphism HUD panels */
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.76);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+        }
+        .neon-text-amber {
+            text-shadow: 0 0 14px rgba(251, 191, 36, 0.85);
+        }
+        .neon-text-purple {
+            text-shadow: 0 0 14px rgba(192, 132, 252, 0.85);
+        }
+        /* Radial Nitro Speed Lines Overlay */
+        #nitro-vignette {
+            background: radial-gradient(circle at center, transparent 45%, rgba(6, 182, 212, 0.22) 78%, rgba(168, 85, 247, 0.45) 100%);
+            box-shadow: inset 0 0 90px rgba(56, 189, 248, 0.5);
+            transition: opacity 0.15s ease-out;
+        }
+        /* Custom scrollbar for Garage */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.5);
+            border-radius: 3px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.85); }
+        }
+        .btn-glow {
+            animation: pulseGlow 2.5s infinite;
+        }
+        /* Touch control buttons */
+        .touch-btn {
+            background: rgba(15, 23, 42, 0.65);
+            border: 2px solid rgba(56, 189, 248, 0.4);
+            backdrop-filter: blur(6px);
+            transition: transform 0.08s, background-color 0.08s;
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: rgba(56, 189, 248, 0.45);
+            transform: scale(0.94);
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container" class="fixed inset-0 z-0"></div>
+
+    <!-- Nitro Boost Warp Vignette Overlay -->
+    <div id="nitro-vignette" class="fixed inset-0 pointer-events-none z-10 opacity-0"></div>
+
+    <!-- Flash Overlay for Crash / Reset / Lightning -->
+    <div id="flash-overlay" class="fixed inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-300 bg-white"></div>
+
+    <!-- Floating Stunt Notification -->
+    <div id="stunt-popup" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-all duration-300 transform scale-90 text-center">
+        <div id="stunt-title" class="font-display font-black text-2xl md:text-4xl tracking-wider text-amber-400 neon-text-amber uppercase">MEGA AIR!</div>
+        <div id="stunt-points" class="font-display font-bold text-lg md:text-xl text-cyan-300">+250 PTS</div>
+    </div>
+
+    <!-- TOP HUD BAR -->
+    <div id="hud-top" class="fixed top-0 left-0 right-0 z-20 p-3 md:p-5 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <!-- Points & Car Info -->
+        <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400">
+                    <!-- Star SVG -->
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Stunt Points</span>
+                        <span id="save-status-badge" class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">SAVED</span>
+                    </div>
+                    <div id="hud-points" class="font-display font-black text-xl md:text-2xl text-amber-400 neon-text-amber">0</div>
+                </div>
+            </div>
+
+            <div class="hidden sm:flex glass-panel rounded-2xl px-4 py-2.5 flex-col">
+                <div class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Active Vehicle</div>
+                <div id="hud-car-name" class="font-display font-bold text-sm md:text-base text-cyan-300">APEX RUNNER</div>
+            </div>
+        </div>
+
+        <!-- Action Buttons: Home, Multiplayer, Tracks, Garage, Sound, Reset -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <button id="btn-home" class="glass-panel hover:bg-slate-800/80 active:scale-95 transition rounded-xl p-2.5 text-slate-200" title="Home Menu">
+                <svg class="w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            </button>
+
+            <button id="btn-sound" class="glass-panel hover:bg-slate-800/80 active:scale-95 transition rounded-xl p-2.5 text-cyan-300" title="Toggle Audio">
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+            </button>
+
+            <button id="btn-reset" class="glass-panel hover:bg-slate-800/80 active:scale-95 transition rounded-xl px-3 py-2.5 text-xs md:text-sm font-semibold text-slate-200 flex items-center gap-1.5" title="Reset Position (R)">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span class="hidden md:inline">Reset (R)</span>
+            </button>
+
+            <button id="btn-multiplayer" class="glass-panel hover:bg-emerald-950/70 active:scale-95 transition rounded-xl px-3.5 py-2.5 font-display font-bold text-xs md:text-sm text-emerald-300 border-emerald-400/40 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                <span>MULTIPLAYER</span>
+                <span id="mp-live-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            </button>
+
+            <button id="btn-tracks" class="glass-panel hover:bg-slate-800/80 active:scale-95 transition rounded-xl px-3.5 py-2.5 font-display font-bold text-xs md:text-sm text-purple-300 border-purple-400/40 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                <span>TRACKS (15)</span>
+            </button>
+
+            <button id="btn-garage" class="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 transition rounded-xl px-4 py-2.5 font-display font-bold text-xs md:text-sm text-white shadow-lg shadow-cyan-500/30 flex items-center gap-2 btn-glow">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>GARAGE (14)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- RACE STANDINGS & PROGRESS BAR HUD -->
+    <div id="hud-race" class="fixed top-20 left-3 md:left-5 z-20 pointer-events-none flex flex-col gap-2">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-4">
+            <div>
+                <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">Position</div>
+                <div id="hud-position" class="font-display font-black text-2xl text-cyan-300 neon-text-cyan">1<span class="text-xs text-slate-400">/5</span></div>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div>
+                <div class="text-[9px] uppercase tracking-widest text-slate-400 font-bold">Track &amp; Time</div>
+                <div id="hud-track-name" class="font-display font-bold text-xs text-purple-300 truncate max-w-[155px]">THUNDERSTORM MIDNIGHT</div>
+                <div id="hud-timer" class="font-mono text-xs text-slate-300">00:00.0</div>
+            </div>
+        </div>
+
+        <!-- Mini Track Progress Bar -->
+        <div class="glass-panel rounded-xl px-3 py-2 w-56 sm:w-64">
+            <div class="flex justify-between text-[9px] font-display text-slate-400 mb-1">
+                <span>START</span>
+                <span id="hud-progress-pct" class="text-cyan-300">0%</span>
+                <span>FINISH</span>
+            </div>
+            <div id="track-progress-bar" class="relative w-full h-2 bg-slate-900 rounded-full border border-slate-700">
+                <!-- Racer dots injected dynamically -->
+            </div>
+        </div>
+
+        <!-- Active Multiplayer Room Banner -->
+        <div id="hud-mp-banner" class="hidden glass-panel rounded-xl px-3 py-1.5 border-emerald-400/50 flex items-center justify-between gap-2">
+            <span class="text-[10px] font-display font-bold text-emerald-300">ONLINE ROOM: <span id="hud-mp-code" class="text-white">----</span></span>
+            <span id="hud-mp-players" class="text-[10px] font-mono text-slate-300">1 ONLINE</span>
+        </div>
+    </div>
+
+    <!-- BOTTOM HUD: Speedometer & Nitro Boost Meter -->
+    <div id="hud-bottom" class="fixed bottom-4 left-4 right-4 z-20 pointer-events-none flex flex-col md:flex-row items-center md:items-end justify-between gap-4">
+        <!-- Controls Hint (Desktop) -->
+        <div class="hidden lg:flex glass-panel rounded-2xl px-4 py-3 text-xs text-slate-300 gap-4 items-center">
+            <div><span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-cyan-300">W A S D</span> Drive</div>
+            <div><span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-pink-300">SPACE</span> Drift Smoke</div>
+            <div><span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-amber-300">SHIFT</span> Hyper Nitro</div>
+            <div><span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-purple-300">R</span> Respawn</div>
+        </div>
+
+        <!-- Speed & Boost Cluster -->
+        <div class="glass-panel rounded-2xl px-5 py-3.5 flex items-center gap-6 ml-auto mr-auto md:mr-0">
+            <!-- Boost Gauge -->
+            <div class="w-36 sm:w-44">
+                <div class="flex justify-between items-center mb-1">
+                    <span id="hud-boost-label" class="text-[10px] font-display font-bold tracking-wider text-cyan-400">HYPER NITRO</span>
+                    <span id="hud-boost-pct" class="text-xs font-display font-bold text-slate-200">100%</span>
+                </div>
+                <div class="w-full h-3.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/80 p-0.5">
+                    <div id="hud-boost-bar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+                <div id="hud-air-indicator" class="mt-1.5 text-[10px] font-display tracking-widest text-amber-400 opacity-0 transition-opacity">
+                    AIRBORNE • +PTS
+                </div>
+            </div>
+
+            <!-- Digital Speedometer -->
+            <div class="text-right border-l border-slate-700/80 pl-5">
+                <div id="hud-speed" class="font-display font-black text-3xl sm:text-4xl text-white tracking-tight leading-none">0</div>
+                <div class="text-[10px] font-display font-bold tracking-widest text-cyan-400 mt-1">KM/H</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOBILE / TOUCH CONTROLS (Visible on touch/small screens) -->
+    <div id="touch-controls" class="fixed bottom-24 left-4 right-4 z-20 flex md:hidden justify-between items-end pointer-events-none">
+        <!-- Left / Right Steering -->
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touch-left" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-cyan-300 font-display font-black text-lg">◀</button>
+            <button id="touch-right" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-cyan-300 font-display font-black text-lg">▶</button>
+        </div>
+
+        <!-- Boost, Brake, Gas -->
+        <div class="flex gap-2 items-end pointer-events-auto">
+            <button id="touch-drift" class="touch-btn w-12 h-12 rounded-2xl flex items-center justify-center text-pink-400 border-pink-400/50 font-display font-bold text-[10px]">
+                DRIFT
+            </button>
+            <button id="touch-boost" class="touch-btn w-12 h-12 rounded-2xl flex items-center justify-center text-amber-400 border-amber-400/50 font-display font-bold text-xs">
+                NOS
+            </button>
+            <button id="touch-brake" class="touch-btn w-13 h-13 p-3 rounded-2xl flex items-center justify-center text-rose-400 border-rose-400/40 font-display font-bold text-xs">
+                REV
+            </button>
+            <button id="touch-gas" class="touch-btn w-16 h-16 rounded-2xl flex items-center justify-center text-emerald-400 border-emerald-400/50 font-display font-bold text-sm">
+                GAS
+            </button>
+        </div>
+    </div>
+
+    <!-- START / HOME OVERLAY -->
+    <div id="start-modal" class="fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center border border-cyan-400/30">
+            <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-display text-xs font-bold tracking-widest mb-3">
+                CLOUD-SAVED HYPER-REFLECTIVE RACING
+            </div>
+            <h1 class="font-display font-black text-3xl sm:text-5xl text-white tracking-tight mb-3 neon-text-cyan">
+                NEON APEX
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base mb-5 leading-relaxed">
+                Race rival AI drivers or online friends across 15 extreme stunt tracks, trigger hyper-FOV nitro boosts, and unlock 14 unique vehicles!
+            </p>
+            <!-- Game Mode Selector -->
+            <div class="flex flex-col sm:flex-row justify-center gap-2.5 mb-5">
+                <button id="mode-race" class="flex-1 py-2.5 px-3 rounded-xl bg-cyan-500/25 border-2 border-cyan-400 font-display font-bold text-xs text-cyan-200 transition">
+                    🏁 NPC RACE (4 RIVALS)
+                </button>
+                <button id="mode-solo" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900/80 border border-slate-700 font-display font-bold text-xs text-slate-400 hover:text-white transition">
+                    ⚡ SOLO STUNT TRIAL
+                </button>
+                <button id="mode-open-mp" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 font-display font-bold text-xs text-emerald-300 hover:bg-emerald-500/30 transition">
+                    🌐 ONLINE MULTIPLAYER
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 mb-6 text-left">
+                <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800">
+                    <div class="text-amber-400 font-display font-bold text-xs mb-1">15 LONG TRACKS</div>
+                    <div class="text-[11px] text-slate-400">Up to 4.0km circuits, loops, bridges &amp; storms.</div>
+                </div>
+                <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800">
+                    <div class="text-cyan-400 font-display font-bold text-xs mb-1">14 UNIQUE CARS</div>
+                    <div class="text-[11px] text-slate-400">Hover-cars, F1, Cyber-Trucks &amp; Hyper-Jets.</div>
+                </div>
+                <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800">
+                    <div class="text-emerald-400 font-display font-bold text-xs mb-1">CROSS-DEVICE MP</div>
+                    <div class="text-[11px] text-slate-400">Share a 4-letter Room Code to race live!</div>
+                </div>
+            </div>
+            <button id="btn-start-game" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 hover:from-cyan-400 hover:to-purple-500 font-display font-black text-lg text-white tracking-wider shadow-xl shadow-cyan-500/30 transition transform active:scale-95">
+                IGNITE ENGINE
+            </button>
+        </div>
+    </div>
+
+    <!-- POST-RACE PODIUM & LISTINGS MODAL -->
+    <div id="race-finish-modal" class="fixed inset-0 z-40 bg-slate-950/88 backdrop-blur-lg hidden flex items-center justify-center p-4">
+        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 border border-amber-400/40 text-center">
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-display text-xs font-bold tracking-widest mb-2">
+                CIRCUIT COMPLETED
+            </div>
+            <h2 id="finish-headline" class="font-display font-black text-3xl sm:text-4xl text-white neon-text-amber mb-1">
+                1ST PLACE VICTORY!
+            </h2>
+            <p id="finish-subtext" class="text-xs sm:text-sm text-cyan-300 font-display mb-5">
+                +1,150 STUNT POINTS AWARDED &amp; SAVED
+            </p>
+
+            <!-- Final Standings Table -->
+            <div class="bg-slate-950/80 rounded-2xl border border-slate-800 p-4 mb-6 text-left">
+                <div class="flex justify-between text-[10px] font-display font-bold text-slate-400 uppercase pb-2 border-b border-slate-800">
+                    <span>POS • RACER</span>
+                    <span>FINISH TIME / STATUS</span>
+                </div>
+                <div id="finish-standings-list" class="divide-y divide-slate-800/70 mt-1">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Action Buttons: Try Again / Go Home / Next Track -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button id="btn-finish-home" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-display font-bold text-xs text-slate-200 transition">
+                    🏠 GO HOME
+                </button>
+                <button id="btn-finish-retry" class="py-3.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-display font-bold text-xs text-white shadow-lg shadow-cyan-500/25 transition">
+                    🔄 TRY AGAIN
+                </button>
+                <button id="btn-finish-next" class="py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-400 hover:to-pink-500 font-display font-bold text-xs text-white shadow-lg shadow-purple-500/25 transition">
+                    ⏭ NEXT TRACK
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MULTIPLAYER CROSS-DEVICE LOBBY MODAL -->
+    <div id="multiplayer-modal" class="fixed inset-0 z-40 bg-slate-950/88 backdrop-blur-lg hidden flex items-center justify-center p-4">
+        <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-7 border border-emerald-400/40">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+                <div>
+                    <h2 class="font-display font-black text-2xl text-white tracking-wide text-emerald-300">ONLINE MULTIPLAYER</h2>
+                    <p class="text-xs text-slate-400">Race live against friends on another phone, tablet, or PC</p>
+                </div>
+                <button id="btn-close-mp" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Player Callsign -->
+            <div class="mb-4">
+                <label class="block text-[11px] font-display font-bold text-slate-300 mb-1.5">YOUR RACER CALLSIGN</label>
+                <input type="text" id="mp-callsign-input" maxlength="14" placeholder="APEX_DRIVER" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 font-display text-sm text-cyan-300 focus:outline-none focus:border-emerald-400 uppercase">
+            </div>
+
+            <!-- Create or Join Room -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs font-display font-bold text-emerald-400 mb-1">HOST NEW ROOM</div>
+                        <p class="text-[11px] text-slate-400 mb-3">Generate a room code on your active track for others to join.</p>
+                    </div>
+                    <button id="btn-mp-create" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-xs transition">
+                        CREATE ROOM
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs font-display font-bold text-cyan-400 mb-1">JOIN FRIEND'S ROOM</div>
+                        <input type="text" id="mp-room-input" maxlength="6" placeholder="CODE (e.g. X7K9)" class="w-full px-3 py-2 mb-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm text-center text-white uppercase tracking-widest focus:outline-none focus:border-cyan-400">
+                    </div>
+                    <button id="btn-mp-join" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold text-xs transition">
+                        JOIN ROOM
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Room Status Box -->
+            <div id="mp-active-box" class="hidden bg-emerald-950/40 border border-emerald-400/50 rounded-2xl p-4 mb-4">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <span class="text-[10px] font-display text-emerald-300 block">ACTIVE ROOM CODE (SHARE THIS!)</span>
+                        <span id="mp-display-code" class="font-mono font-black text-2xl text-white tracking-widest">----</span>
+                    </div>
+                    <button id="btn-mp-copy" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-xs font-display font-bold text-emerald-200 hover:bg-emerald-500/30">
+                        COPY CODE
+                    </button>
+                </div>
+                <div class="text-[11px] text-slate-300 mb-2">Connected Racers:</div>
+                <div id="mp-roster-list" class="space-y-1 text-xs font-mono text-cyan-200 mb-3"></div>
+                <div class="flex gap-2">
+                    <button id="btn-mp-race-now" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-display font-black text-xs">
+                        LAUNCH LIVE RACE
+                    </button>
+                    <button id="btn-mp-leave" class="px-3 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-300 font-display font-bold text-xs">
+                        LEAVE
+                    </button>
+                </div>
+            </div>
+
+            <div id="mp-status-msg" class="text-center text-xs text-amber-300 font-mono min-h-[18px]"></div>
+        </div>
+    </div>
+
+    <!-- TRACK SELECTOR MODAL (15 LONG MAPS) -->
+    <div id="tracks-modal" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-lg hidden flex items-center justify-center p-3 sm:p-6">
+        <div class="glass-panel max-w-5xl w-full max-h-[90vh] rounded-3xl flex flex-col overflow-hidden border border-purple-400/30">
+            <div class="p-5 sm:p-6 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-slate-900/60">
+                <div>
+                    <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-wide neon-text-purple">STUNT &amp; RACE CIRCUITS (15)</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Select from 15 extended stunt courses ranging from Medium to Extreme difficulty</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="toggle-npc-modal" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/50 font-display font-bold text-xs text-cyan-300">
+                        RIVALS: ON
+                    </button>
+                    <button id="btn-close-tracks" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="tracks-grid" class="p-5 sm:p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- GARAGE & CUSTOMIZATION STUDIO MODAL -->
+    <div id="garage-modal" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-lg hidden flex items-center justify-center p-3 sm:p-6">
+        <div class="glass-panel max-w-5xl w-full max-h-[90vh] rounded-3xl flex flex-col overflow-hidden border border-cyan-400/30">
+            <!-- Modal Header & Tabs -->
+            <div class="p-5 sm:p-6 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-slate-900/50">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div>
+                        <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-wide neon-text-cyan">STUNT GARAGE</h2>
+                        <p class="text-xs text-slate-400">14 Unique Vehicles • Cloud-Saved Customization &amp; Tuning</p>
+                    </div>
+                    <div class="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 ml-0 sm:ml-4">
+                        <button id="tab-dealership" class="px-4 py-2 rounded-lg font-display font-bold text-xs bg-cyan-500 text-slate-950 transition">
+                            14 CARS
+                        </button>
+                        <button id="tab-customize" class="px-4 py-2 rounded-lg font-display font-bold text-xs text-slate-300 hover:text-white transition">
+                            CUSTOMIZE &amp; TUNE
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="bg-slate-950/90 border border-amber-400/40 rounded-xl px-4 py-2 text-right">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Available Balance</div>
+                        <div id="garage-balance" class="font-display font-black text-xl text-amber-400 neon-text-amber">0 PTS</div>
+                    </div>
+                    <button id="btn-close-garage" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 1: Car Cards Grid -->
+            <div id="garage-grid" class="p-5 sm:p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Populated dynamically by JS -->
+            </div>
+
+            <!-- Tab 2: Customization & Tuning Studio -->
+            <div id="customize-panel" class="p-5 sm:p-6 overflow-y-auto hidden grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Left Column: Visual Styling -->
+                <div class="space-y-5 bg-slate-900/70 p-5 rounded-2xl border border-slate-800">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h3 class="font-display font-bold text-base text-cyan-300">VISUAL STYLING</h3>
+                        <span id="custom-car-label" class="font-display text-xs text-slate-400">APEX RUNNER</span>
+                    </div>
+
+                    <!-- Primary Body Paint & Finish -->
+                    <div>
+                        <label class="block text-xs font-display font-bold text-slate-300 mb-2">BODY PAINT COLOR &amp; FINISH</label>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <input type="color" id="cust-body-color" class="w-12 h-10 rounded-lg bg-slate-800 border border-slate-600 cursor-pointer">
+                            <div class="flex gap-1.5" id="cust-finish-btns">
+                                <button data-finish="metallic" class="px-3 py-2 rounded-lg text-xs font-display font-bold bg-cyan-500/20 border border-cyan-400 text-cyan-200">METALLIC</button>
+                                <button data-finish="matte" class="px-3 py-2 rounded-lg text-xs font-display font-bold bg-slate-800 border border-slate-700 text-slate-300">MATTE</button>
+                                <button data-finish="chrome" class="px-3 py-2 rounded-lg text-xs font-display font-bold bg-slate-800 border border-slate-700 text-slate-300">CHROME</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Accent & Neon Underglow -->
+                    <div>
+                        <label class="block text-xs font-display font-bold text-slate-300 mb-2">NEON UNDERGLOW &amp; ACCENT TRIM</label>
+                        <div class="flex items-center gap-3">
+                            <input type="color" id="cust-accent-color" class="w-12 h-10 rounded-lg bg-slate-800 border border-slate-600 cursor-pointer">
+                            <div class="flex gap-1.5 flex-wrap" id="cust-accent-presets">
+                                <button data-color="#38bdf8" class="w-7 h-7 rounded-full border border-white/40" style="background:#38bdf8"></button>
+                                <button data-color="#f43f5e" class="w-7 h-7 rounded-full border border-white/40" style="background:#f43f5e"></button>
+                                <button data-color="#10b981" class="w-7 h-7 rounded-full border border-white/40" style="background:#10b981"></button>
+                                <button data-color="#f59e0b" class="w-7 h-7 rounded-full border border-white/40" style="background:#f59e0b"></button>
+                                <button data-color="#a855f7" class="w-7 h-7 rounded-full border border-white/40" style="background:#a855f7"></button>
+                                <button data-color="#ffffff" class="w-7 h-7 rounded-full border border-white/40" style="background:#ffffff"></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Spoiler / Aero Wing Selector -->
+                    <div>
+                        <label class="block text-xs font-display font-bold text-slate-300 mb-2">REAR SPOILER / AERO WING</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="cust-spoiler-btns">
+                            <button data-spoiler="none" class="py-2 px-2 rounded-xl text-[11px] font-display font-bold bg-slate-800 border border-slate-700">NONE</button>
+                            <button data-spoiler="lip" class="py-2 px-2 rounded-xl text-[11px] font-display font-bold bg-slate-800 border border-slate-700">STREET LIP</button>
+                            <button data-spoiler="gt" class="py-2 px-2 rounded-xl text-[11px] font-display font-bold bg-slate-800 border border-slate-700">GT WING</button>
+                            <button data-spoiler="twin" class="py-2 px-2 rounded-xl text-[11px] font-display font-bold bg-slate-800 border border-slate-700">TWIN DECK</button>
+                        </div>
+                    </div>
+
+                    <!-- Rim Color & Tire Smoke Color -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-display font-bold text-slate-300 mb-2">WHEEL RIM COLOR</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="cust-rim-color" class="w-10 h-9 rounded-lg bg-slate-800 border border-slate-600 cursor-pointer">
+                                <span class="text-xs text-slate-400">Custom Alloy</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-display font-bold text-slate-300 mb-2">TIRE DRIFT SMOKE</label>
+                            <div class="flex gap-1.5 flex-wrap" id="cust-smoke-presets">
+                                <button data-smoke="#e2e8f0" class="w-7 h-7 rounded-full border border-white/50" style="background:#e2e8f0" title="White Smoke"></button>
+                                <button data-smoke="#38bdf8" class="w-7 h-7 rounded-full border border-white/50" style="background:#38bdf8" title="Electric Cyan"></button>
+                                <button data-smoke="#f472b6" class="w-7 h-7 rounded-full border border-white/50" style="background:#f472b6" title="Neon Pink"></button>
+                                <button data-smoke="#4ade80" class="w-7 h-7 rounded-full border border-white/50" style="background:#4ade80" title="Toxic Green"></button>
+                                <button data-smoke="#fbbf24" class="w-7 h-7 rounded-full border border-white/50" style="background:#fbbf24" title="Solar Gold"></button>
+                                <button data-smoke="#c084fc" class="w-7 h-7 rounded-full border border-white/50" style="background:#c084fc" title="Plasma Violet"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Performance Tuning Upgrades -->
+                <div class="space-y-4 bg-slate-900/70 p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                            <h3 class="font-display font-bold text-base text-amber-400">PERFORMANCE TUNING</h3>
+                            <span class="text-xs text-slate-400">Max Level 5 per Stat</span>
+                        </div>
+                        <div id="tuning-list" class="space-y-3.5">
+                            <!-- Engine, Turbo, Tires, Nitro upgrade rows rendered by JS -->
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-800 flex justify-between items-center">
+                        <button id="btn-reset-custom" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-display font-bold text-slate-300">
+                            RESET LOOKS
+                        </button>
+                        <span class="text-xs text-emerald-400 font-semibold">Auto-saved to Cloud &amp; Profile!</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * ============================================================================
+     * 3D NEON STUNT RACER - CLOUD SAVES, 14 UNIQUE CARS, 15 MAPS, HYPER NITRO & MP
+     * ============================================================================
+     */
+
+    // --- 0. CLOUD STORAGE & MULTIPLAYER BACKEND INITIALIZATION ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'neon-apex-racer';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudSaveReady = false;
+
+    // Multiplayer State
+    let mpState = {
+        active: false,
+        roomCode: null,
+        callsign: 'RACER_' + Math.floor(100 + Math.random() * 899),
+        unsubscribe: null,
+        remoteRacers: {}, // keyed by uid
+        lastSyncTime: 0
+    };
+
+    async function initCloudBackend() {
+        try {
+            if (typeof __firebase_config === 'undefined') return;
+            const firebaseConfig = JSON.parse(__firebase_config);
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+            currentUser = auth.currentUser;
+            if (!currentUser) return;
+
+            // Load saved profile from Firestore private user path
+            const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'saveData');
+            const snap = await getDoc(profileRef);
+            if (snap.exists()) {
+                const cloudData = snap.data();
+                if (typeof cloudData.points === 'number') gameState.points = cloudData.points;
+                if (Array.isArray(cloudData.unlockedCars) && cloudData.unlockedCars.length > 0) {
+                    gameState.unlockedCars = cloudData.unlockedCars;
+                }
+                if (cloudData.selectedCarId) gameState.selectedCarId = cloudData.selectedCarId;
+                if (cloudData.selectedMapId) gameState.selectedMapId = cloudData.selectedMapId;
+                if (typeof cloudData.npcMode === 'boolean') gameState.npcMode = cloudData.npcMode;
+                if (cloudData.customizations) gameState.customizations = JSON.parse(cloudData.customizations);
+                if (cloudData.upgrades) gameState.upgrades = JSON.parse(cloudData.upgrades);
+                if (cloudData.bestTimes) gameState.bestTimes = JSON.parse(cloudData.bestTimes);
+                if (cloudData.callsign) mpState.callsign = cloudData.callsign;
+
+                document.getElementById('mp-callsign-input').value = mpState.callsign;
+                buildMapEnvironment(getActiveMap());
+                rebuildPlayerCar();
+                updateHudInfo();
+            }
+            cloudSaveReady = true;
+            setSaveBadge('CLOUD SAVED', true);
+        } catch (err) {
+            setSaveBadge('LOCAL SESSION', false);
+        }
+    }
+
+    function setSaveBadge(text, isCloud) {
+        const badge = document.getElementById('save-status-badge');
+        if (!badge) return;
+        badge.textContent = text;
+        badge.className = isCloud
+            ? 'text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+            : 'text-[9px] font-mono px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+    }
+
+    // --- 1. EXPANDED 14-CAR ROSTER WITH UNIQUE CHASSIS STYLES ---
+    const CARS = [
+        {
+            id: 'apex_runner',
+            name: 'APEX RUNNER',
+            tier: 'TIER 1 • STREET COUPE',
+            price: 0,
+            color: 0x0ea5e9,
+            accent: 0x38bdf8,
+            maxSpeed: 68,
+            acceleration: 38,
+            handling: 2.6,
+            boostPower: 34,
+            style: 'coupe',
+            defaultSpoiler: 'none',
+            desc: 'Balanced rear-wheel stunt coupe with crisp drift control.'
+        },
+        {
+            id: 'volt_gt',
+            name: 'VOLT GT-R',
+            tier: 'TIER 2 • TURBO INTERCEPTOR',
+            price: 600,
+            color: 0x10b981,
+            accent: 0x6ee7b7,
+            maxSpeed: 80,
+            acceleration: 46,
+            handling: 2.85,
+            boostPower: 40,
+            style: 'gt',
+            defaultSpoiler: 'lip',
+            desc: 'Twin-turbocharged street machine with upgraded aero downforce.'
+        },
+        {
+            id: 'iron_muscle',
+            name: 'V8 DOMINION',
+            tier: 'TIER 3 • HEAVY MUSCLE',
+            price: 1100,
+            color: 0xea580c,
+            accent: 0xfdba74,
+            maxSpeed: 88,
+            acceleration: 54,
+            handling: 2.75,
+            boostPower: 45,
+            style: 'muscle',
+            defaultSpoiler: 'lip',
+            desc: 'Supercharged V8 brute with massive torque and thick drift smoke.'
+        },
+        {
+            id: 'cyber_buggy',
+            name: 'DUNE STALKER',
+            tier: 'TIER 4 • RAIL-FRAME BUGGY',
+            price: 1550,
+            color: 0xfacc15,
+            accent: 0xfef08a,
+            maxSpeed: 92,
+            acceleration: 60,
+            handling: 3.35,
+            boostPower: 48,
+            style: 'buggy',
+            defaultSpoiler: 'gt',
+            desc: 'Exposed roll-cage stunt buggy with long-travel suspension arms.'
+        },
+        {
+            id: 'dune_raptor',
+            name: 'CYBER RAPTOR',
+            tier: 'TIER 5 • STUNT TROPHY TRUCK',
+            price: 2000,
+            color: 0x84cc16,
+            accent: 0xd9f99d,
+            maxSpeed: 96,
+            acceleration: 62,
+            handling: 3.15,
+            boostPower: 50,
+            style: 'truck',
+            defaultSpoiler: 'none',
+            desc: 'Wide-stance off-road beast built to survive brutal ramp landings.'
+        },
+        {
+            id: 'solar_viper',
+            name: 'SOLAR VIPER',
+            tier: 'TIER 6 • SUPERCHARGED V10',
+            price: 2550,
+            color: 0xf59e0b,
+            accent: 0xfde047,
+            maxSpeed: 102,
+            acceleration: 66,
+            handling: 3.3,
+            boostPower: 54,
+            style: 'supercar',
+            defaultSpoiler: 'gt',
+            desc: 'Wide-body V10 exotic engineered for high-speed cornering.'
+        },
+        {
+            id: 'cyber_tank',
+            name: 'GOLIATH 6X6',
+            tier: 'TIER 7 • ARMORED JUGGERNAUT',
+            price: 3200,
+            color: 0x64748b,
+            accent: 0x38bdf8,
+            maxSpeed: 106,
+            acceleration: 70,
+            handling: 3.1,
+            boostPower: 58,
+            style: 'juggernaut',
+            defaultSpoiler: 'none',
+            desc: 'Six-wheeled armored interceptor with triple-axle stability.'
+        },
+        {
+            id: 'phantom_f1',
+            name: 'FORMULA APEX',
+            tier: 'TIER 8 • OPEN-WHEEL AERO',
+            price: 3900,
+            color: 0x06b6d4,
+            accent: 0x67e8f9,
+            maxSpeed: 112,
+            acceleration: 74,
+            handling: 3.75,
+            boostPower: 61,
+            style: 'formula',
+            defaultSpoiler: 'twin',
+            desc: 'Ultra-lightweight open-wheel racer with razor-sharp steering.'
+        },
+        {
+            id: 'nebula_x',
+            name: 'NEBULA HYPER-X',
+            tier: 'TIER 9 • QUANTUM HYPERCAR',
+            price: 4700,
+            color: 0xa855f7,
+            accent: 0xe879f9,
+            maxSpeed: 118,
+            acceleration: 79,
+            handling: 3.7,
+            boostPower: 65,
+            style: 'hypercar',
+            defaultSpoiler: 'gt',
+            desc: 'Active magnetic suspension and plasma-injected nitro thrusters.'
+        },
+        {
+            id: 'hover_blade',
+            name: 'AERO-GLIDE X9',
+            tier: 'TIER 10 • MAG-LEV HOVER RACER',
+            price: 5600,
+            color: 0x2dd4bf,
+            accent: 0x99f6e4,
+            maxSpeed: 124,
+            acceleration: 84,
+            handling: 3.9,
+            boostPower: 69,
+            style: 'hover',
+            defaultSpoiler: 'twin',
+            desc: 'Wheelless anti-gravity turbine craft floating on plasma repulsors.'
+        },
+        {
+            id: 'titan_gt1',
+            name: 'TITAN LE-MANS',
+            tier: 'TIER 11 • ENDURANCE PROTOTYPE',
+            price: 6600,
+            color: 0xec4899,
+            accent: 0xf9a8d4,
+            maxSpeed: 129,
+            acceleration: 88,
+            handling: 3.95,
+            boostPower: 73,
+            style: 'prototype',
+            defaultSpoiler: 'twin',
+            desc: 'Closed-cockpit endurance monster with relentless top-end speed.'
+        },
+        {
+            id: 'valkyrie_s',
+            name: 'VALKYRIE SPECTRE',
+            tier: 'TIER 12 • HYPER-AERO',
+            price: 7800,
+            color: 0x6366f1,
+            accent: 0xa5b4fc,
+            maxSpeed: 135,
+            acceleration: 92,
+            handling: 4.1,
+            boostPower: 77,
+            style: 'hypercar',
+            defaultSpoiler: 'twin',
+            desc: 'Venturi-tunnel chassis generating extreme grip on winding skyways.'
+        },
+        {
+            id: 'starfighter_z',
+            name: 'STARLIGHT JET-CAR',
+            tier: 'TIER 13 • TWIN-TURBINE JET',
+            price: 9200,
+            color: 0x38bdf8,
+            accent: 0xfbbf24,
+            maxSpeed: 142,
+            acceleration: 98,
+            handling: 4.2,
+            boostPower: 84,
+            style: 'jetcar',
+            defaultSpoiler: 'twin',
+            desc: 'Delta-wing land speed jet with dual afterburner exhaust nozzles.'
+        },
+        {
+            id: 'zenith_omega',
+            name: 'ZENITH OMEGA',
+            tier: 'TIER 14 • APEX WARP-DRIVE',
+            price: 11000,
+            color: 0xf43f5e,
+            accent: 0xffffff,
+            maxSpeed: 150,
+            acceleration: 105,
+            handling: 4.35,
+            boostPower: 92,
+            style: 'prototype',
+            defaultSpoiler: 'twin',
+            desc: 'Experimental carbon-titanium hypercar. Unrivaled velocity.'
+        }
+    ];
+
+    // --- 2. 15 LONG STUNT & RACE MAPS (MEDIUM, HARD, EXTREME) ---
+    const MAPS = [
+        {
+            id: 'midnight_storm',
+            name: 'THUNDERSTORM MIDNIGHT',
+            difficulty: 'MEDIUM',
+            diffColor: 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10',
+            length: 1650,
+            trackWidth: 54,
+            skyColor: 0x060b19,
+            fogColor: 0x060b19,
+            fogDensity: 0.0018,
+            railColor: 0x38bdf8,
+            rampColor: 0xf59e0b,
+            lightningRate: 8,
+            curveAmp: 18,
+            curveFreq: 0.0045,
+            rampCount: 7,
+            barrierCount: 9,
+            desc: 'Wet reflective highway under a roaring lightning storm with sweeping curves.'
+        },
+        {
+            id: 'cyber_sunset',
+            name: 'SOLAR HORIZON EXPRESS',
+            difficulty: 'MEDIUM',
+            diffColor: 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10',
+            length: 1850,
+            trackWidth: 52,
+            skyColor: 0x1e0b2e,
+            fogColor: 0x2a0e3d,
+            fogDensity: 0.0017,
+            railColor: 0xf472b6,
+            rampColor: 0xfbbf24,
+            lightningRate: 14,
+            curveAmp: 26,
+            curveFreq: 0.005,
+            rampCount: 8,
+            barrierCount: 11,
+            desc: 'High-speed synthwave boulevard featuring twin mega-ramps and wide drift bends.'
+        },
+        {
+            id: 'arctic_blizzard',
+            name: 'ARCTIC VOLTAGE GLACIER',
+            difficulty: 'MEDIUM',
+            diffColor: 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10',
+            length: 1950,
+            trackWidth: 50,
+            skyColor: 0x071926,
+            fogColor: 0x0c273b,
+            fogDensity: 0.0020,
+            railColor: 0x67e8f9,
+            rampColor: 0x38bdf8,
+            lightningRate: 7,
+            curveAmp: 30,
+            curveFreq: 0.0055,
+            rampCount: 9,
+            barrierCount: 12,
+            desc: 'Sub-zero ice-slicked asphalt illuminated by blue arctic lightning.'
+        },
+        {
+            id: 'emerald_bay',
+            name: 'EMERALD HARBOR CAUSEWAY',
+            difficulty: 'MEDIUM',
+            diffColor: 'text-emerald-400 border-emerald-400/40 bg-emerald-500/10',
+            length: 2050,
+            trackWidth: 50,
+            skyColor: 0x041a18,
+            fogColor: 0x072926,
+            fogDensity: 0.0018,
+            railColor: 0x10b981,
+            rampColor: 0x2dd4bf,
+            lightningRate: 11,
+            curveAmp: 33,
+            curveFreq: 0.0058,
+            rampCount: 10,
+            barrierCount: 13,
+            desc: 'Bioluminescent ocean bridge lined with boost strips and long air jumps.'
+        },
+        {
+            id: 'toxic_reactor',
+            name: 'TOXIC ACID REACTOR',
+            difficulty: 'HARD',
+            diffColor: 'text-amber-400 border-amber-400/40 bg-amber-500/10',
+            length: 2150,
+            trackWidth: 46,
+            skyColor: 0x06170e,
+            fogColor: 0x092416,
+            fogDensity: 0.0021,
+            railColor: 0x4ade80,
+            rampColor: 0xa3e635,
+            lightningRate: 6,
+            curveAmp: 38,
+            curveFreq: 0.0062,
+            rampCount: 10,
+            barrierCount: 16,
+            desc: 'Narrower chemical highway packed with fast-sweeping plasma gates.'
+        },
+        {
+            id: 'volcanic_ash',
+            name: 'OBSIDIAN MAGMA RIDGE',
+            difficulty: 'HARD',
+            diffColor: 'text-amber-400 border-amber-400/40 bg-amber-500/10',
+            length: 2300,
+            trackWidth: 45,
+            skyColor: 0x1c0806,
+            fogColor: 0x290c09,
+            fogDensity: 0.0021,
+            railColor: 0xf97316,
+            rampColor: 0xf43f5e,
+            lightningRate: 5.5,
+            curveAmp: 42,
+            curveFreq: 0.0068,
+            rampCount: 11,
+            barrierCount: 18,
+            desc: 'Volcanic lightning storm over jagged S-curves and high-altitude launch pads.'
+        },
+        {
+            id: 'golden_canyon',
+            name: 'GOLDEN CANYON SERPENT',
+            difficulty: 'HARD',
+            diffColor: 'text-amber-400 border-amber-400/40 bg-amber-500/10',
+            length: 2450,
+            trackWidth: 44,
+            skyColor: 0x1c1305,
+            fogColor: 0x261a07,
+            fogDensity: 0.0019,
+            railColor: 0xfbbf24,
+            rampColor: 0xf97316,
+            lightningRate: 9,
+            curveAmp: 48,
+            curveFreq: 0.0072,
+            rampCount: 11,
+            barrierCount: 19,
+            desc: 'Continuous serpentine hairpins demanding heavy drift control and boost timing.'
+        },
+        {
+            id: 'neon_metropolis',
+            name: 'NEON METROPOLIS SKYWAY',
+            difficulty: 'HARD',
+            diffColor: 'text-amber-400 border-amber-400/40 bg-amber-500/10',
+            length: 2600,
+            trackWidth: 42,
+            skyColor: 0x090b1c,
+            fogColor: 0x0e122b,
+            fogDensity: 0.0020,
+            railColor: 0x818cf8,
+            rampColor: 0x22d3ee,
+            lightningRate: 6.5,
+            curveAmp: 50,
+            curveFreq: 0.0075,
+            rampCount: 12,
+            barrierCount: 21,
+            desc: 'Elevated downtown expressway weaving tight corners between skyscraper towers.'
+        },
+        {
+            id: 'crimson_citadel',
+            name: 'CRIMSON CITADEL OVERPASS',
+            difficulty: 'HARD',
+            diffColor: 'text-amber-400 border-amber-400/40 bg-amber-500/10',
+            length: 2700,
+            trackWidth: 41,
+            skyColor: 0x1f0510,
+            fogColor: 0x2e0818,
+            fogDensity: 0.0020,
+            railColor: 0xfb7185,
+            rampColor: 0xfbbf24,
+            lightningRate: 6.0,
+            curveAmp: 52,
+            curveFreq: 0.0078,
+            rampCount: 13,
+            barrierCount: 22,
+            desc: 'Ruby-lit fortress viaduct with staggered double ramps and laser chicanes.'
+        },
+        {
+            id: 'orbital_station',
+            name: 'ORBITAL ZERO-G BRIDGE',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 2800,
+            trackWidth: 38,
+            skyColor: 0x03050c,
+            fogColor: 0x060a17,
+            fogDensity: 0.0016,
+            railColor: 0x38bdf8,
+            rampColor: 0xe879f9,
+            lightningRate: 5,
+            curveAmp: 54,
+            curveFreq: 0.008,
+            rampCount: 13,
+            barrierCount: 24,
+            desc: 'Razor-narrow orbital bridge with colossal sky jumps and rapid laser chicanes.'
+        },
+        {
+            id: 'abyssal_trench',
+            name: 'ABYSSAL REACTOR CORE',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 2950,
+            trackWidth: 37,
+            skyColor: 0x120417,
+            fogColor: 0x1a0621,
+            fogDensity: 0.0023,
+            railColor: 0xd946ef,
+            rampColor: 0xf43f5e,
+            lightningRate: 4.5,
+            curveAmp: 58,
+            curveFreq: 0.0085,
+            rampCount: 14,
+            barrierCount: 26,
+            desc: 'Relentless magenta storm with high-speed sweeping barriers on every straight.'
+        },
+        {
+            id: 'twin_spiral',
+            name: 'HYPER-VORTEX GAUNTLET',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 3150,
+            trackWidth: 36,
+            skyColor: 0x041214,
+            fogColor: 0x071d21,
+            fogDensity: 0.0022,
+            railColor: 0x2dd4bf,
+            rampColor: 0xfbbf24,
+            lightningRate: 4.2,
+            curveAmp: 62,
+            curveFreq: 0.009,
+            rampCount: 15,
+            barrierCount: 28,
+            desc: 'Extreme technical circuit testing maximum handling and split-second braking.'
+        },
+        {
+            id: 'solar_flare',
+            name: 'SUPERNOVA CORONA RUN',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 3350,
+            trackWidth: 36,
+            skyColor: 0x211103,
+            fogColor: 0x331904,
+            fogDensity: 0.0020,
+            railColor: 0xf59e0b,
+            rampColor: 0x38bdf8,
+            lightningRate: 4.0,
+            curveAmp: 64,
+            curveFreq: 0.0091,
+            rampCount: 16,
+            barrierCount: 30,
+            desc: 'Blinding solar-storm highway with massive launch ramps and rapid sweepers.'
+        },
+        {
+            id: 'void_singularity',
+            name: 'EVENT HORIZON RIFT',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 3650,
+            trackWidth: 35,
+            skyColor: 0x080314,
+            fogColor: 0x0f0524,
+            fogDensity: 0.0021,
+            railColor: 0xa855f7,
+            rampColor: 0x22d3ee,
+            lightningRate: 3.9,
+            curveAmp: 66,
+            curveFreq: 0.0093,
+            rampCount: 17,
+            barrierCount: 32,
+            desc: 'Deep-space quantum rift featuring violent S-curves and zero margin for error.'
+        },
+        {
+            id: 'omega_championship',
+            name: 'OMEGA APEX FINALE',
+            difficulty: 'EXTREME',
+            diffColor: 'text-rose-400 border-rose-400/40 bg-rose-500/10',
+            length: 4000,
+            trackWidth: 35,
+            skyColor: 0x140308,
+            fogColor: 0x1f050d,
+            fogDensity: 0.0021,
+            railColor: 0xf43f5e,
+            rampColor: 0xfbbf24,
+            lightningRate: 3.6,
+            curveAmp: 68,
+            curveFreq: 0.0094,
+            rampCount: 18,
+            barrierCount: 35,
+            desc: 'The ultimate 4.0km endurance championship. Massive jumps, narrow track, brutal AI.'
+        }
+    ];
+
+    // Persistent State (Cloud Firestore + In-Memory)
+    let gameState = {
+        points: 0,
+        unlockedCars: ['apex_runner'],
+        selectedCarId: 'apex_runner',
+        selectedMapId: 'midnight_storm',
+        npcMode: true,
+        soundEnabled: true,
+        isPaused: true,
+        raceFinished: false,
+        customizations: {},
+        upgrades: {},
+        bestTimes: {}
+    };
+
+    let saveDebounceTimer = null;
+    function saveProgress() {
+        if (!cloudSaveReady || !db || !currentUser) return;
+        setSaveBadge('SAVING...', true);
+        clearTimeout(saveDebounceTimer);
+        saveDebounceTimer = setTimeout(async () => {
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'saveData');
+                await setDoc(profileRef, {
+                    points: gameState.points,
+                    unlockedCars: gameState.unlockedCars,
+                    selectedCarId: gameState.selectedCarId,
+                    selectedMapId: gameState.selectedMapId,
+                    npcMode: gameState.npcMode,
+                    customizations: JSON.stringify(gameState.customizations),
+                    upgrades: JSON.stringify(gameState.upgrades),
+                    bestTimes: JSON.stringify(gameState.bestTimes),
+                    callsign: mpState.callsign,
+                    updatedAt: Date.now()
+                }, { merge: true });
+                setSaveBadge('CLOUD SAVED', true);
+            } catch (e) {
+                setSaveBadge('SYNC RETRY', false);
+            }
+        }, 400);
+    }
+
+    function getCarCustomization(carId) {
+        const base = CARS.find(c => c.id === carId) || CARS[0];
+        if (!gameState.customizations[carId]) {
+            gameState.customizations[carId] = {
+                bodyColor: '#' + base.color.toString(16).padStart(6, '0'),
+                finish: 'metallic',
+                accentColor: '#' + base.accent.toString(16).padStart(6, '0'),
+                spoiler: base.defaultSpoiler || 'gt',
+                rimColor: '#' + base.accent.toString(16).padStart(6, '0'),
+                smokeColor: '#e2e8f0'
+            };
+        }
+        return gameState.customizations[carId];
+    }
+
+    function getCarUpgrades(carId) {
+        if (!gameState.upgrades[carId]) {
+            gameState.upgrades[carId] = { speed: 0, accel: 0, handling: 0, nitro: 0 };
+        }
+        return gameState.upgrades[carId];
+    }
+
+    function getComputedCarStats(carId) {
+        const base = CARS.find(c => c.id === carId) || CARS[0];
+        const upg = getCarUpgrades(carId);
+        return {
+            ...base,
+            maxSpeed: base.maxSpeed + upg.speed * 4.5,
+            acceleration: base.acceleration + upg.accel * 3.8,
+            handling: base.handling + upg.handling * 0.16,
+            boostPower: base.boostPower + upg.nitro * 4.2,
+            nitroDrainRate: Math.max(12, 24 - upg.nitro * 2.0)
+        };
+    }
+
+    // --- 3. PROCEDURAL AUDIO SYNTHESIZER (Tone.js) ---
+    let audioInitialized = false;
+    let engineOsc, engineGain, boostNoise, boostGain, boostSubOsc, boostSubGain, driftNoise, driftGain;
+
+    async function initAudio() {
+        if (audioInitialized || typeof Tone === 'undefined') return;
+        try {
+            await Tone.start();
+            engineGain = new Tone.Gain(0.0).toDestination();
+            const filter = new Tone.Filter(190, "lowpass").connect(engineGain);
+            engineOsc = new Tone.Oscillator(45, "sawtooth").connect(filter);
+            engineOsc.start();
+
+            // High-impact Nitro Afterburner Roar + Sub-Bass
+            boostGain = new Tone.Gain(0.0).toDestination();
+            const boostFilter = new Tone.Filter(950, "bandpass").connect(boostGain);
+            boostNoise = new Tone.Noise("pink").connect(boostFilter);
+            boostNoise.start();
+
+            boostSubGain = new Tone.Gain(0.0).toDestination();
+            boostSubOsc = new Tone.Oscillator(55, "triangle").connect(boostSubGain);
+            boostSubOsc.start();
+
+            // Tire screech / drift noise
+            driftGain = new Tone.Gain(0.0).toDestination();
+            const driftFilter = new Tone.Filter(1600, "bandpass").connect(driftGain);
+            driftNoise = new Tone.Noise("white").connect(driftFilter);
+            driftNoise.start();
+
+            audioInitialized = true;
+        } catch (e) {}
+    }
+
+    function playSFX(type) {
+        if (!gameState.soundEnabled || !audioInitialized) return;
+        try {
+            const now = Tone.now();
+            if (type === 'orb') {
+                const synth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.1 } }).toDestination();
+                synth.volume.value = -10;
+                synth.triggerAttackRelease('C6', '16n', now);
+                synth.triggerAttackRelease('G6', '16n', now + 0.06);
+            } else if (type === 'nitro_ignite') {
+                const synth = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 4 }).toDestination();
+                synth.volume.value = -5;
+                synth.triggerAttackRelease('G2', '8n', now);
+            } else if (type === 'stunt') {
+                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+                synth.triggerAttackRelease(['C5', 'E5', 'G5', 'B5'], '8n', now);
+            } else if (type === 'pad') {
+                const synth = new Tone.Synth({ oscillator: { type: 'triangle' } }).toDestination();
+                synth.volume.value = -7;
+                synth.triggerAttackRelease('A4', '16n', now);
+                synth.triggerAttackRelease('E5', '8n', now + 0.05);
+            } else if (type === 'reset') {
+                const synth = new Tone.MembraneSynth().toDestination();
+                synth.volume.value = -6;
+                synth.triggerAttackRelease('C2', '8n', now);
+            } else if (type === 'thunder') {
+                const noise = new Tone.NoiseSynth({
+                    noise: { type: 'brown' },
+                    envelope: { attack: 0.05, decay: 0.9, sustain: 0.1, release: 1.2 }
+                }).toDestination();
+                noise.volume.value = -10;
+                noise.triggerAttackRelease('1n', now);
+            } else if (type === 'buy') {
+                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -6;
+                synth.triggerAttackRelease(['E5', 'G#5', 'B5', 'E6'], '8n', now);
+            }
+        } catch (e) {}
+    }
+
+    function updateEngineSound(speedRatio, isBoosting, isDrifting) {
+        if (!audioInitialized) return;
+        if (!gameState.soundEnabled || gameState.isPaused) {
+            engineGain.gain.rampTo(0, 0.1);
+            boostGain.gain.rampTo(0, 0.1);
+            boostSubGain.gain.rampTo(0, 0.1);
+            driftGain.gain.rampTo(0, 0.1);
+            return;
+        }
+        const targetFreq = 44 + speedRatio * 125 + (isBoosting ? 52 : 0);
+        engineOsc.frequency.rampTo(targetFreq, 0.07);
+        engineGain.gain.rampTo(0.05 + speedRatio * 0.07, 0.1);
+        boostGain.gain.rampTo(isBoosting ? 0.18 : 0.0, 0.06);
+        boostSubGain.gain.rampTo(isBoosting ? 0.14 : 0.0, 0.06);
+        boostSubOsc.frequency.rampTo(isBoosting ? 68 + speedRatio * 30 : 45, 0.08);
+        driftGain.gain.rampTo(isDrifting ? 0.06 : 0.0, 0.08);
+    }
+
+    // --- 4. THREE.JS SCENE, ENHANCED REFLECTIONS, ATMOSPHERIC RAIN & LIGHTING ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b19);
+    scene.fog = new THREE.FogExp2(0x060b19, 0.0018);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.5, 1100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    container.appendChild(renderer.domElement);
+
+    function createReflectionEnvMap() {
+        const size = 256;
+        const faces = [];
+        for (let i = 0; i < 6; i++) {
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, size);
+            if (i === 2) {
+                grad.addColorStop(0, '#090d1f');
+                grad.addColorStop(0.5, '#1d4ed8');
+                grad.addColorStop(1, '#38bdf8');
+            } else if (i === 3) {
+                grad.addColorStop(0, '#020617');
+                grad.addColorStop(1, '#0f172a');
+            } else {
+                grad.addColorStop(0, '#070b19');
+                grad.addColorStop(0.45, '#1e293b');
+                grad.addColorStop(0.5, '#38bdf8');
+                grad.addColorStop(0.52, '#f472b6');
+                grad.addColorStop(0.56, '#0f172a');
+                grad.addColorStop(1, '#020617');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.fillRect(16, size * 0.24, size - 32, 7);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+            ctx.fillRect(32, size * 0.48, size - 64, 5);
+            faces.push(c);
+        }
+        const cubeTex = new THREE.CubeTexture(faces);
+        cubeTex.needsUpdate = true;
+        return cubeTex;
+    }
+    const envMap = createReflectionEnvMap();
+    scene.environment = envMap;
+
+    const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x0f172a, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0x93c5fd, 1.45);
+    dirLight.position.set(80, 140, 60);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 450;
+    const d = 140;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // Atmospheric Cyber Rain / Speed Streaks Field
+    const rainCount = 650;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPositions = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+        rainPositions[i * 3] = (Math.random() - 0.5) * 160;
+        rainPositions[i * 3 + 1] = Math.random() * 65;
+        rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 220;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.PointsMaterial({
+        color: 0x7dd3fc,
+        size: 0.42,
+        transparent: true,
+        opacity: 0.45
+    });
+    const rainSystem = new THREE.Points(rainGeo, rainMat);
+    scene.add(rainSystem);
+
+    function updateAtmosphericRain(dt, isBoosting) {
+        const posAttr = rainSystem.geometry.attributes.position;
+        const fallSpeed = isBoosting ? 95 : 42;
+        const zStreak = isBoosting ? 110 : 25;
+        rainMat.size = isBoosting ? 0.65 : 0.4;
+        rainMat.opacity = isBoosting ? 0.72 : 0.4;
+
+        for (let i = 0; i < rainCount; i++) {
+            let x = posAttr.getX(i);
+            let y = posAttr.getY(i) - fallSpeed * dt;
+            let z = posAttr.getZ(i) + zStreak * dt;
+
+            if (y < 0) y = 65;
+            if (z > carState.pos.z + 40) {
+                z = carState.pos.z - 160 - Math.random() * 40;
+                x = carState.pos.x + (Math.random() - 0.5) * 150;
+            }
+            posAttr.setXYZ(i, x, y, z);
+        }
+        posAttr.needsUpdate = true;
+    }
+
+    const lightningLight = new THREE.PointLight(0xe0f2fe, 0, 900);
+    lightningLight.position.set(0, 160, -150);
+    scene.add(lightningLight);
+
+    const lightningMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+    const lightningBoltGroup = new THREE.Group();
+    scene.add(lightningBoltGroup);
+
+    function getActiveMap() {
+        return MAPS.find(m => m.id === gameState.selectedMapId) || MAPS[0];
+    }
+
+    function triggerLightning() {
+        const mapCfg = getActiveMap();
+        while (lightningBoltGroup.children.length > 0) {
+            lightningBoltGroup.remove(lightningBoltGroup.children[0]);
+        }
+        const startX = carState.pos.x + (Math.random() - 0.5) * 420;
+        const startZ = carState.pos.z - 120 - Math.random() * 220;
+        let curX = startX, curY = 190, curZ = startZ;
+
+        const points = [new THREE.Vector3(curX, curY, curZ)];
+        for (let i = 0; i < 9; i++) {
+            curX += (Math.random() - 0.5) * 26;
+            curY -= 21;
+            curZ += (Math.random() - 0.5) * 26;
+            points.push(new THREE.Vector3(curX, curY, curZ));
+        }
+        const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 1.35, 6, false);
+        const boltMesh = new THREE.Mesh(tubeGeo, lightningMaterial);
+        lightningBoltGroup.add(boltMesh);
+
+        lightningLight.color.setHex(mapCfg.railColor);
+        lightningLight.position.set(startX, 140, startZ);
+        lightningLight.intensity = 10.5;
+        lightningMaterial.opacity = 1.0;
+        scene.fog.color.setHex(0x1e3a5f);
+        scene.background.setHex(0x172b4d);
+
+        playSFX('thunder');
+
+        setTimeout(() => { lightningLight.intensity = 2.0; lightningMaterial.opacity = 0.3; }, 90);
+        setTimeout(() => { lightningLight.intensity = 8.0; lightningMaterial.opacity = 0.9; }, 160);
+        setTimeout(() => {
+            lightningLight.intensity = 0;
+            lightningMaterial.opacity = 0;
+            scene.fog.color.setHex(mapCfg.fogColor);
+            scene.background.setHex(mapCfg.skyColor);
+        }, 320);
+    }
+
+    // --- 5. DYNAMIC WINDING MAP GENERATOR (15 LONG TRACKS) ---
+    let worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    let ramps = [];
+    let boostPads = [];
+    let obstacles = [];
+    let orbs = [];
+
+    function createAsphaltTexture(railHex) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0d1322';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // High-res wet asphalt specular micro-grain
+        for (let i = 0; i < 6500; i++) {
+            const v = 16 + Math.floor(Math.random() * 26);
+            ctx.fillStyle = `rgb(${v},${v + 5},${v + 14})`;
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+        }
+
+        const cssHex = '#' + railHex.toString(16).padStart(6, '0');
+        ctx.strokeStyle = cssHex + '44';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(0, 0, 512, 512);
+
+        // Center glowing lane dividers + shoulder stripes
+        ctx.fillStyle = cssHex + '88';
+        ctx.fillRect(250, 24, 12, 180);
+        ctx.fillRect(250, 290, 12, 180);
+        ctx.fillStyle = cssHex + '33';
+        ctx.fillRect(28, 0, 8, 512);
+        ctx.fillRect(476, 0, 8, 512);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 2);
+        return tex;
+    }
+
+    function getTrackCenterX(z, mapCfg) {
+        if (z > -60) return 0;
+        const dist = -z - 60;
+        const rampIn = Math.min(1, dist / 140);
+        const primary = Math.sin(dist * mapCfg.curveFreq) * mapCfg.curveAmp;
+        const secondary = Math.sin(dist * mapCfg.curveFreq * 2.15) * (mapCfg.curveAmp * 0.35);
+        return (primary + secondary) * rampIn;
+    }
+
+    function disposeWorldGroup() {
+        worldGroup.traverse(obj => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+        });
+        scene.remove(worldGroup);
+        worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+        ramps = [];
+        boostPads = [];
+        obstacles = [];
+        orbs = [];
+    }
+
+    function buildMapEnvironment(mapCfg) {
+        disposeWorldGroup();
+
+        scene.background.setHex(mapCfg.skyColor);
+        scene.fog.color.setHex(mapCfg.fogColor);
+        scene.fog.density = mapCfg.fogDensity;
+        hemiLight.color.setHex(mapCfg.railColor);
+        rainMat.color.setHex(mapCfg.railColor);
+
+        const asphaltTex = createAsphaltTexture(mapCfg.railColor);
+        const trackMat = new THREE.MeshStandardMaterial({
+            map: asphaltTex,
+            roughness: 0.22,
+            metalness: 0.45,
+            envMap: envMap,
+            envMapIntensity: 1.15
+        });
+
+        const railMat = new THREE.MeshStandardMaterial({
+            color: mapCfg.railColor,
+            emissive: mapCfg.railColor,
+            emissiveIntensity: 1.6,
+            roughness: 0.15
+        });
+
+        const segLen = 25;
+        const startZ = 50;
+        const endZ = -mapCfg.length - 80;
+        const numSteps = Math.ceil((startZ - endZ) / segLen);
+
+        const roadPositions = [];
+        const roadUVs = [];
+        const roadIndices = [];
+        const leftRailPts = [];
+        const rightRailPts = [];
+
+        for (let i = 0; i <= numSteps; i++) {
+            const z = startZ - i * segLen;
+            const cx = getTrackCenterX(z, mapCfg);
+            const halfW = mapCfg.trackWidth / 2;
+
+            roadPositions.push(cx - halfW, 0, z);
+            roadPositions.push(cx + halfW, 0, z);
+
+            roadUVs.push(0, i);
+            roadUVs.push(1, i);
+
+            leftRailPts.push(new THREE.Vector3(cx - halfW + 0.4, 0.55, z));
+            rightRailPts.push(new THREE.Vector3(cx + halfW - 0.4, 0.55, z));
+
+            if (i < numSteps) {
+                const a = i * 2;
+                const b = i * 2 + 1;
+                const c = (i + 1) * 2;
+                const d = (i + 1) * 2 + 1;
+                roadIndices.push(a, b, c);
+                roadIndices.push(b, d, c);
+            }
+        }
+
+        const roadGeo = new THREE.BufferGeometry();
+        roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3));
+        roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUVs, 2));
+        roadGeo.setIndex(roadIndices);
+        roadGeo.computeVertexNormals();
+
+        const roadMesh = new THREE.Mesh(roadGeo, trackMat);
+        roadMesh.receiveShadow = true;
+        worldGroup.add(roadMesh);
+
+        const leftCurve = new THREE.CatmullRomCurve3(leftRailPts);
+        const rightCurve = new THREE.CatmullRomCurve3(rightRailPts);
+        const leftRailMesh = new THREE.Mesh(new THREE.TubeGeometry(leftCurve, numSteps, 0.48, 6, false), railMat);
+        const rightRailMesh = new THREE.Mesh(new THREE.TubeGeometry(rightCurve, numSteps, 0.48, 6, false), railMat);
+        worldGroup.add(leftRailMesh, rightRailMesh);
+
+        // Reflective Cyber Skyline Towers & Overhead Gantry Arches
+        const buildingMat = new THREE.MeshStandardMaterial({
+            color: 0x090f1e,
+            roughness: 0.25,
+            metalness: 0.85,
+            envMap: envMap,
+            envMapIntensity: 1.2
+        });
+        const stripMat = new THREE.MeshBasicMaterial({ color: mapCfg.railColor });
+        const stripAltMat = new THREE.MeshBasicMaterial({ color: mapCfg.rampColor });
+
+        const towerCount = Math.floor(mapCfg.length / 26);
+        for (let i = 0; i < towerCount; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            const zPos = 40 - i * 26;
+            const cx = getTrackCenterX(zPos, mapCfg);
+            const w = 14 + (i % 4) * 5;
+            const h = 55 + ((i * 17) % 130);
+            const d = 14 + (i % 3) * 5;
+            const xPos = cx + side * (mapCfg.trackWidth / 2 + 38 + (i % 5) * 18);
+
+            const bMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingMat);
+            bMesh.position.set(xPos, h / 2 - 30, zPos);
+            worldGroup.add(bMesh);
+
+            const strip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.7, h * 0.75, 0.7),
+                i % 3 === 0 ? stripAltMat : stripMat
+            );
+            strip.position.set(xPos - side * (w / 2 + 0.1), h / 2 - 25, zPos);
+            worldGroup.add(strip);
+
+            // Overhead Neon Light Gantry every 10 segments
+            if (i > 0 && i % 10 === 0) {
+                const gantry = new THREE.Mesh(new THREE.BoxGeometry(mapCfg.trackWidth + 2, 0.4, 0.4), stripMat);
+                gantry.position.set(cx, 15, zPos);
+                worldGroup.add(gantry);
+            }
+        }
+
+        const rampMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.22, metalness: 0.65, envMap: envMap });
+        const rampEdgeMat = new THREE.MeshStandardMaterial({ color: mapCfg.rampColor, emissive: mapCfg.rampColor, emissiveIntensity: 1.7 });
+        const boostPadMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 2.2, roughness: 0.1 });
+        const barrierBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.7, roughness: 0.25 });
+        const laserMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 2.3 });
+        const orbGeo = new THREE.OctahedronGeometry(1.15, 0);
+        const orbMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.8, metalness: 0.85, roughness: 0.1 });
+
+        function addOrb(x, y, z, val = 60) {
+            const mesh = new THREE.Mesh(orbGeo, orbMat);
+            mesh.position.set(x, y, z);
+            worldGroup.add(mesh);
+            orbs.push({ mesh, baseY: y, value: val, active: true, phase: Math.random() * Math.PI * 2 });
+        }
+
+        function addBoostPad(x, z, w = 7, l = 15) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, l), boostPadMat);
+            mesh.position.set(x, 0.09, z);
+            worldGroup.add(mesh);
+            boostPads.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - l / 2, maxZ: z + l / 2 });
+        }
+
+        function addRamp(x, z, width, length, height) {
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            shape.lineTo(length, 0);
+            shape.lineTo(length, height);
+            shape.closePath();
+
+            const geo = new THREE.ExtrudeGeometry(shape, { steps: 1, depth: width, bevelEnabled: false });
+            geo.rotateY(Math.PI / 2);
+            geo.translate(-width / 2, 0, length / 2);
+
+            const mesh = new THREE.Mesh(geo, rampMat);
+            mesh.position.set(x, 0, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            worldGroup.add(mesh);
+
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(width, 0.28, 0.85), rampEdgeMat);
+            trim.position.set(x, height, z - length / 2);
+            worldGroup.add(trim);
+
+            ramps.push({
+                minX: x - width / 2,
+                maxX: x + width / 2,
+                startZ: z + length / 2,
+                endZ: z - length / 2,
+                length,
+                height
+            });
+
+            for (let k = 1; k <= 3; k++) {
+                const arcZ = (z - length / 2) - k * 11;
+                const arcCx = getTrackCenterX(arcZ, mapCfg);
+                const arcY = height + Math.sin((k / 4) * Math.PI) * (height * 1.15) + 1.5;
+                addOrb((x + arcCx) * 0.5, arcY, arcZ, 100);
+            }
+        }
+
+        function addBarrier(x, z, width, height, moveRange = 0, moveSpeed = 0) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const pylonGeo = new THREE.BoxGeometry(1.0, height, 1.3);
+            const pLeft = new THREE.Mesh(pylonGeo, barrierBodyMat);
+            pLeft.position.set(-width / 2, height / 2, 0);
+            group.add(pLeft);
+
+            const pRight = new THREE.Mesh(pylonGeo, barrierBodyMat);
+            pRight.position.set(width / 2, height / 2, 0);
+            group.add(pRight);
+
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(width - 0.8, height * 0.65, 0.45), laserMat);
+            beam.position.set(0, height * 0.5, 0);
+            group.add(beam);
+
+            worldGroup.add(group);
+            obstacles.push({
+                mesh: group,
+                baseX: x,
+                z,
+                width,
+                height,
+                depth: 1.5,
+                moveRange,
+                moveSpeed,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        const usableLength = mapCfg.length - 180;
+        const rampSpacing = usableLength / mapCfg.rampCount;
+        for (let i = 0; i < mapCfg.rampCount; i++) {
+            const rz = -110 - i * rampSpacing;
+            const cx = getTrackCenterX(rz, mapCfg);
+            const isTwin = (i % 3 === 1) && mapCfg.trackWidth >= 42;
+            const rHeight = 5.5 + (i % 4) * 1.6 + (mapCfg.difficulty === 'EXTREME' ? 1.5 : 0);
+            const rLen = 24 + (i % 3) * 6;
+
+            const bpZ = rz + rLen / 2 + 22;
+            addBoostPad(getTrackCenterX(bpZ, mapCfg), bpZ, 8, 15);
+
+            if (isTwin) {
+                const offset = mapCfg.trackWidth * 0.24;
+                addRamp(cx - offset, rz, mapCfg.trackWidth * 0.34, rLen, rHeight);
+                addRamp(cx + offset, rz, mapCfg.trackWidth * 0.34, rLen, rHeight);
+            } else {
+                addRamp(cx, rz, Math.min(18, mapCfg.trackWidth * 0.44), rLen, rHeight);
+            }
+        }
+
+        const barrierSpacing = usableLength / mapCfg.barrierCount;
+        for (let i = 0; i < mapCfg.barrierCount; i++) {
+            const bz = -165 - i * barrierSpacing;
+            const insideRamp = ramps.some(r => bz <= r.startZ + 12 && bz >= r.endZ - 28);
+            if (insideRamp) continue;
+
+            const cx = getTrackCenterX(bz, mapCfg);
+            const isMoving = (i % 2 === 1) || mapCfg.difficulty !== 'MEDIUM';
+            const bWidth = Math.min(13, mapCfg.trackWidth * 0.32);
+
+            if (isMoving) {
+                const maxSweep = Math.max(4, (mapCfg.trackWidth - bWidth) * 0.42);
+                const spd = (mapCfg.difficulty === 'EXTREME' ? 2.6 : 1.9) * (i % 2 === 0 ? 1 : -1);
+                addBarrier(cx, bz, bWidth, 2.9, maxSweep, spd);
+                addOrb(cx, 1.6, bz - 16, 75);
+            } else {
+                const side = (i % 4 < 2) ? -1 : 1;
+                const bx = cx + side * (mapCfg.trackWidth * 0.22);
+                addBarrier(bx, bz, bWidth, 2.9, 0, 0);
+                addOrb(cx - side * (mapCfg.trackWidth * 0.22), 1.6, bz, 75);
+            }
+        }
+
+        const finishZ = -mapCfg.length;
+        const finishCx = getTrackCenterX(finishZ, mapCfg);
+        const archMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 2.1 });
+
+        const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(2.5, 19, 2.5), archMat);
+        leftPillar.position.set(finishCx - mapCfg.trackWidth / 2 + 1.5, 9.5, finishZ);
+        const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(2.5, 19, 2.5), archMat);
+        rightPillar.position.set(finishCx + mapCfg.trackWidth / 2 - 1.5, 9.5, finishZ);
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(mapCfg.trackWidth, 2.8, 2.5), archMat);
+        topBeam.position.set(finishCx, 19, finishZ);
+
+        worldGroup.add(leftPillar, rightPillar, topBeam);
+    }
+
+    // --- 6. DETAILED 3D VEHICLE BUILDER (14 UNIQUE CHASSIS + MASSIVE NITRO FLAMES) ---
+    function createCarVisuals(carConfig, cust, isNPC = false) {
+        const group = new THREE.Group();
+        const wheels = [];
+
+        const bodyHex = parseInt(cust.bodyColor.replace('#', '0x'), 16);
+        const accentHex = parseInt(cust.accentColor.replace('#', '0x'), 16);
+        const rimHex = parseInt(cust.rimColor.replace('#', '0x'), 16);
+
+        let metalness = 0.72, roughness = 0.14, clearcoat = 1.0;
+        if (cust.finish === 'matte') {
+            metalness = 0.15; roughness = 0.72; clearcoat = 0.05;
+        } else if (cust.finish === 'chrome') {
+            metalness = 0.98; roughness = 0.04; clearcoat = 1.0;
+        }
+
+        const paintMat = new THREE.MeshPhysicalMaterial({
+            color: bodyHex,
+            metalness,
+            roughness,
+            clearcoat,
+            clearcoatRoughness: 0.06,
+            envMap: envMap,
+            envMapIntensity: cust.finish === 'chrome' ? 1.95 : 1.45
+        });
+
+        const carbonMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.35 });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x020617, metalness: 0.92, roughness: 0.04, envMap: envMap, envMapIntensity: 1.8 });
+        const neonTrimMat = new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: rimHex, emissive: rimHex, emissiveIntensity: 1.0, metalness: 0.85, roughness: 0.18 });
+
+        const st = carConfig.style;
+        const isTruck = st === 'truck' || st === 'juggernaut';
+        const isFormula = st === 'formula';
+        const isMuscle = st === 'muscle';
+        const isHover = st === 'hover';
+        const isJet = st === 'jetcar';
+        const isBuggy = st === 'buggy';
+
+        const bodyWidth = isTruck ? 2.6 : (isFormula || isJet ? 1.8 : (st === 'supercar' || st === 'hypercar' ? 2.42 : 2.2));
+        const bodyLength = st === 'prototype' || isFormula || isJet ? 5.2 : (st === 'juggernaut' ? 5.4 : 4.6);
+        const chassisY = isTruck ? 0.92 : (isHover ? 0.85 : 0.62);
+        const chassisH = isTruck ? 0.80 : (isFormula || isJet ? 0.44 : 0.60);
+
+        // Main Chassis
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth, chassisH, bodyLength), paintMat);
+        chassis.position.y = chassisY;
+        chassis.castShadow = !isNPC;
+        chassis.receiveShadow = true;
+        group.add(chassis);
+
+        // Unique Style Parts
+        if (isJet) {
+            // Delta Wings + Dorsal Jet Turbine
+            const deltaWing = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 2.1, 0.1, bodyLength * 0.52), paintMat);
+            deltaWing.position.set(0, chassisY + 0.05, 0.45);
+            const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 2.2, 16), carbonMat);
+            turbine.rotation.x = Math.PI / 2;
+            turbine.position.set(0, chassisY + 0.48, 0.7);
+            group.add(deltaWing, turbine);
+        } else if (isHover) {
+            // 4 Side Repulsor Pods instead of wheels
+            const podGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.25, 16);
+            [[-1.35, -1.4], [1.35, -1.4], [-1.35, 1.4], [1.35, 1.4]].forEach(([px, pz]) => {
+                const pod = new THREE.Mesh(podGeo, carbonMat);
+                pod.position.set(px, 0.42, pz);
+                const glowRing = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 16), neonTrimMat);
+                glowRing.position.set(px, 0.28, pz);
+                group.add(pod, glowRing);
+            });
+        } else if (isBuggy) {
+            // Tubular Roll Cage
+            const cage = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 0.75, 0.68, bodyLength * 0.55), neonTrimMat);
+            cage.position.set(0, chassisY + 0.55, 0.1);
+            group.add(cage);
+        }
+
+        // Front Aero Splitter / Bumper
+        const splitter = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth + (isFormula ? 0.6 : 0.18), 0.14, 0.75), carbonMat);
+        splitter.position.set(0, isTruck ? 0.54 : 0.34, -bodyLength / 2 - 0.15);
+        group.add(splitter);
+
+        if (isMuscle) {
+            const blower = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.78), carbonMat);
+            blower.position.set(0, chassisY + chassisH / 2 + 0.15, -bodyLength * 0.22);
+            group.add(blower);
+        }
+
+        if (!isFormula && !isBuggy) {
+            const cabinH = isTruck ? 0.68 : (st === 'coupe' || isMuscle ? 0.56 : 0.46);
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 0.76, cabinH, bodyLength * (isTruck ? 0.54 : 0.46)), glassMat);
+            cabin.position.set(0, chassisY + chassisH / 2 + cabinH / 2 - 0.05, isTruck ? -0.1 : 0.15);
+            group.add(cabin);
+        } else if (isFormula) {
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.36, bodyLength * 0.5), paintMat);
+            nose.position.set(0, 0.55, -bodyLength * 0.35);
+            const hoop = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.52, 0.45), carbonMat);
+            hoop.position.set(0, 0.95, 0.25);
+            group.add(nose, hoop);
+        }
+
+        // Dynamic Custom Spoiler / Wing
+        const spoilerType = cust.spoiler || 'none';
+        const baseDeckY = chassisY + chassisH / 2;
+        if (spoilerType === 'lip') {
+            const lip = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 0.94, 0.14, 0.35), carbonMat);
+            lip.position.set(0, baseDeckY + 0.06, bodyLength / 2 - 0.15);
+            group.add(lip);
+        } else if (spoilerType === 'gt' || spoilerType === 'twin') {
+            const wingH = spoilerType === 'twin' ? 0.70 : 0.48;
+            const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.1, wingH, 0.35), carbonMat);
+            strutL.position.set(-bodyWidth * 0.32, baseDeckY + wingH / 2, bodyLength / 2 - 0.35);
+            const strutR = new THREE.Mesh(new THREE.BoxGeometry(0.1, wingH, 0.35), carbonMat);
+            strutR.position.set(bodyWidth * 0.32, baseDeckY + wingH / 2, bodyLength / 2 - 0.35);
+            group.add(strutL, strutR);
+
+            const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth + 0.32, 0.1, 0.55), paintMat);
+            wingBlade.position.set(0, baseDeckY + wingH, bodyLength / 2 - 0.35);
+            group.add(wingBlade);
+
+            if (spoilerType === 'twin') {
+                const upperBlade = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth + 0.38, 0.08, 0.42), neonTrimMat);
+                upperBlade.position.set(0, baseDeckY + wingH + 0.24, bodyLength / 2 - 0.28);
+                group.add(upperBlade);
+            }
+        }
+
+        // Neon Underglow Strip
+        const underglow = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 0.85, 0.08, bodyLength * 0.85), neonTrimMat);
+        underglow.position.set(0, isTruck ? 0.45 : 0.26, 0);
+        group.add(underglow);
+
+        let nitroLight = null;
+        if (!isNPC) {
+            const underLight = new THREE.PointLight(accentHex, 2.0, 14);
+            underLight.position.set(0, 0.35, 0);
+            group.add(underLight);
+
+            // Dynamic Nitro Exhaust Glow Light
+            nitroLight = new THREE.PointLight(0x38bdf8, 0, 22);
+            nitroLight.position.set(0, 0.7, bodyLength / 2 + 1.5);
+            group.add(nitroLight);
+
+            const headSpot = new THREE.SpotLight(0xe0f2fe, 2.4, 95, Math.PI / 5, 0.45, 1);
+            headSpot.position.set(0, 1.1, -bodyLength / 2);
+            headSpot.target.position.set(0, 0.2, -bodyLength / 2 - 28);
+            group.add(headSpot, headSpot.target);
+        }
+
+        // Headlights & Taillights
+        const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.1), headMat);
+        hlLeft.position.set(-bodyWidth * 0.33, chassisY + 0.05, -bodyLength / 2 - 0.01);
+        const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.1), headMat);
+        hlRight.position.set(bodyWidth * 0.33, chassisY + 0.05, -bodyLength / 2 - 0.01);
+        group.add(hlLeft, hlRight);
+
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth * 0.82, 0.14, 0.1), tailMat);
+        tailBar.position.set(0, chassisY + 0.1, bodyLength / 2 + 0.01);
+        group.add(tailBar);
+
+        // MASSIVE Dual-Core Nitro Exhaust Flames (Outer Plasma + Inner White-Hot Core)
+        const outerFlameGeo = new THREE.ConeGeometry(0.38, 2.8, 10);
+        outerFlameGeo.rotateX(Math.PI / 2);
+        const outerFlameMat = new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.92 });
+
+        const coreFlameGeo = new THREE.ConeGeometry(0.20, 2.1, 8);
+        coreFlameGeo.rotateX(Math.PI / 2);
+        const coreFlameMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
+
+        const fLeft = new THREE.Group();
+        fLeft.add(new THREE.Mesh(outerFlameGeo, outerFlameMat), new THREE.Mesh(coreFlameGeo, coreFlameMat));
+        fLeft.position.set(-0.52, 0.48, bodyLength / 2 + 1.35);
+        fLeft.visible = false;
+
+        const fRight = new THREE.Group();
+        fRight.add(new THREE.Mesh(outerFlameGeo, outerFlameMat), new THREE.Mesh(coreFlameGeo, coreFlameMat));
+        fRight.position.set(0.52, 0.48, bodyLength / 2 + 1.35);
+        fRight.visible = false;
+        group.add(fLeft, fRight);
+
+        // Wheels (4 wheels, or 6 wheels for Juggernaut, or 0 for Hover Racer)
+        if (!isHover) {
+            const wheelRadius = isTruck ? 0.60 : 0.45;
+            const wheelWidth = isFormula ? 0.46 : 0.38;
+            const tireGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 18);
+            tireGeo.rotateZ(Math.PI / 2);
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.82 });
+            const rimGeo = new THREE.CylinderGeometry(wheelRadius * 0.62, wheelRadius * 0.62, wheelWidth + 0.02, 12);
+            rimGeo.rotateZ(Math.PI / 2);
+
+            const wheelX = isFormula ? bodyWidth / 2 + 0.25 : bodyWidth / 2 + 0.05;
+            const wheelPositions = [
+                [-wheelX, wheelRadius, -bodyLength * 0.31],
+                [wheelX, wheelRadius, -bodyLength * 0.31],
+                [-wheelX, wheelRadius, bodyLength * 0.31],
+                [wheelX, wheelRadius, bodyLength * 0.31]
+            ];
+            if (st === 'juggernaut') {
+                wheelPositions.push([-wheelX, wheelRadius, 0], [wheelX, wheelRadius, 0]);
+            }
+
+            wheelPositions.forEach(pos => {
+                const wGroup = new THREE.Group();
+                wGroup.position.set(pos[0], pos[1], pos[2]);
+                const tire = new THREE.Mesh(tireGeo, tireMat);
+                const rim = new THREE.Mesh(rimGeo, rimMat);
+                wGroup.add(tire, rim);
+                group.add(wGroup);
+                wheels.push(wGroup);
+            });
+        }
+
+        return { group, wheels, flameLeft: fLeft, flameRight: fRight, nitroLight, bodyWidth, bodyLength };
+    }
+
+    let playerVisuals = null;
+    const carGroup = new THREE.Group();
+    scene.add(carGroup);
+
+    function rebuildPlayerCar() {
+        while (carGroup.children.length > 0) {
+            carGroup.remove(carGroup.children[0]);
+        }
+        const cfg = getComputedCarStats(gameState.selectedCarId);
+        const cust = getCarCustomization(gameState.selectedCarId);
+        playerVisuals = createCarVisuals(cfg, cust, false);
+        carGroup.add(playerVisuals.group);
+    }
+
+    // --- 7. TIRE DRIFT SMOKE, NITRO PLASMA TRAIL & SPARK PARTICLE POOLS ---
+    const smokeParticles = [];
+    const smokeGeo = new THREE.DodecahedronGeometry(0.45, 1);
+
+    function spawnTireSmoke(worldPos, smokeHexStr, count = 1) {
+        if (smokeParticles.length > 180) return;
+        const hexVal = parseInt(smokeHexStr.replace('#', '0x'), 16);
+        for (let i = 0; i < count; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: hexVal, transparent: true, opacity: 0.55 });
+            const mesh = new THREE.Mesh(smokeGeo, mat);
+            mesh.position.set(
+                worldPos.x + (Math.random() - 0.5) * 0.6,
+                worldPos.y + 0.25,
+                worldPos.z + (Math.random() - 0.5) * 0.6
+            );
+            mesh.scale.setScalar(0.5 + Math.random() * 0.4);
+            scene.add(mesh);
+
+            smokeParticles.push({
+                mesh,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 2.5, 1.2 + Math.random() * 2.0, (Math.random() - 0.5) * 2.5),
+                life: 1.0
+            });
+        }
+    }
+
+    function updateSmokeParticles(dt) {
+        for (let i = smokeParticles.length - 1; i >= 0; i--) {
+            const sp = smokeParticles[i];
+            sp.life -= dt * 1.45;
+            if (sp.life <= 0) {
+                sp.mesh.material.dispose();
+                scene.remove(sp.mesh);
+                smokeParticles.splice(i, 1);
+                continue;
+            }
+            sp.mesh.position.addScaledVector(sp.vel, dt);
+            sp.mesh.rotation.y += 2.2 * dt;
+            const grow = 1.0 + (1.0 - sp.life) * 2.4;
+            sp.mesh.scale.setScalar(grow);
+            sp.mesh.material.opacity = sp.life * 0.52;
+        }
+    }
+
+    // High-Impact Nitro Trail Particles
+    const nitroParticles = [];
+    const nitroGeo = new THREE.OctahedronGeometry(0.35, 0);
+
+    function spawnNitroTrail(originPos, accentHexStr) {
+        if (nitroParticles.length > 140) return;
+        const hexVal = parseInt(accentHexStr.replace('#', '0x'), 16);
+        for (let i = 0; i < 2; i++) {
+            const mat = new THREE.MeshBasicMaterial({
+                color: i === 0 ? hexVal : 0xffffff,
+                transparent: true,
+                opacity: 0.9
+            });
+            const mesh = new THREE.Mesh(nitroGeo, mat);
+            mesh.position.set(
+                originPos.x + (Math.random() - 0.5) * 1.2,
+                originPos.y + 0.35 + Math.random() * 0.35,
+                originPos.z + (Math.random() - 0.5) * 0.8
+            );
+            scene.add(mesh);
+            nitroParticles.push({
+                mesh,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 3.5, (Math.random() - 0.2) * 2.2, 6 + Math.random() * 8),
+                life: 1.0
+            });
+        }
+    }
+
+    function updateNitroParticles(dt) {
+        for (let i = nitroParticles.length - 1; i >= 0; i--) {
+            const np = nitroParticles[i];
+            np.life -= dt * 2.8;
+            if (np.life <= 0) {
+                np.mesh.material.dispose();
+                scene.remove(np.mesh);
+                nitroParticles.splice(i, 1);
+                continue;
+            }
+            np.mesh.position.addScaledVector(np.vel, dt);
+            np.mesh.scale.setScalar(np.life * 1.4);
+            np.mesh.material.opacity = np.life;
+        }
+    }
+
+    const sparkParticles = [];
+    const sparkGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+
+    function spawnResetSparks(originPos) {
+        const colors = [0x38bdf8, 0xfbbf24, 0xa855f7, 0xffffff];
+        for (let i = 0; i < 40; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1 });
+            const p = new THREE.Mesh(sparkGeo, mat);
+            p.position.copy(originPos);
+            p.position.y += 0.8;
+            scene.add(p);
+
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 6 + Math.random() * 18;
+            sparkParticles.push({
+                mesh: p,
+                vel: new THREE.Vector3(Math.cos(angle) * speed, 5 + Math.random() * 16, Math.sin(angle) * speed),
+                life: 1.0
+            });
+        }
+    }
+
+    function updateSparkParticles(dt) {
+        for (let i = sparkParticles.length - 1; i >= 0; i--) {
+            const sp = sparkParticles[i];
+            sp.life -= dt * 1.4;
+            if (sp.life <= 0) {
+                sp.mesh.material.dispose();
+                scene.remove(sp.mesh);
+                sparkParticles.splice(i, 1);
+                continue;
+            }
+            sp.vel.y -= 28 * dt;
+            sp.mesh.position.addScaledVector(sp.vel, dt);
+            sp.mesh.rotation.x += 6 * dt;
+            sp.mesh.rotation.y += 6 * dt;
+            sp.mesh.material.opacity = sp.life;
+            sp.mesh.scale.setScalar(sp.life);
+        }
+    }
+
+    // --- 8. NPC AI RACERS SYSTEM ---
+    const NPC_PROFILES = [
+        { name: 'KAI_VORTEX', carIndex: 1, laneOffset: -10, skill: 0.94, color: '#10b981', smoke: '#4ade80' },
+        { name: 'NOVA_DRIFT', carIndex: 5, laneOffset: -3.5, skill: 1.01, color: '#f59e0b', smoke: '#fbbf24' },
+        { name: 'RYU_PHANTOM', carIndex: 8, laneOffset: 3.5, skill: 1.06, color: '#a855f7', smoke: '#c084fc' },
+        { name: 'ZARA_OMEGA', carIndex: 12, laneOffset: 10, skill: 1.12, color: '#f43f5e', smoke: '#f472b6' }
+    ];
+
+    let npcRacers = [];
+
+    function spawnNPCRacers() {
+        npcRacers.forEach(npc => scene.remove(npc.root));
+        npcRacers = [];
+
+        if (!gameState.npcMode || mpState.active) return;
+
+        const mapCfg = getActiveMap();
+        const diffMult = mapCfg.difficulty === 'EXTREME' ? 1.12 : (mapCfg.difficulty === 'HARD' ? 1.04 : 0.96);
+
+        NPC_PROFILES.forEach((prof, idx) => {
+            const baseCar = CARS[prof.carIndex % CARS.length];
+            const cust = {
+                bodyColor: prof.color,
+                finish: 'metallic',
+                accentColor: prof.color,
+                spoiler: 'gt',
+                rimColor: prof.color,
+                smokeColor: prof.smoke
+            };
+            const vis = createCarVisuals(baseCar, cust, true);
+            const root = new THREE.Group();
+            root.add(vis.group);
+            scene.add(root);
+
+            const startZ = 8 - idx * 4;
+            const startX = prof.laneOffset * (mapCfg.trackWidth / 54);
+
+            npcRacers.push({
+                name: prof.name,
+                color: prof.color,
+                smokeColor: prof.smoke,
+                root,
+                vis,
+                pos: new THREE.Vector3(startX, 0, startZ),
+                velY: 0,
+                yaw: 0,
+                pitch: 0,
+                speed: 0,
+                baseMaxSpeed: baseCar.maxSpeed * prof.skill * diffMult,
+                laneOffset: startX,
+                isGrounded: true,
+                finished: false,
+                finishTime: 0
+            });
+        });
+    }
+
+    function updateNPCRacers(dt, raceElapsed) {
+        if (!gameState.npcMode || mpState.active || gameState.isPaused) return;
+        const mapCfg = getActiveMap();
+        const playerStats = getComputedCarStats(gameState.selectedCarId);
+
+        npcRacers.forEach((npc) => {
+            if (npc.finished) {
+                npc.speed *= Math.pow(0.5, dt);
+                npc.pos.z -= npc.speed * dt;
+                npc.root.position.copy(npc.pos);
+                return;
+            }
+
+            const lookAheadZ = npc.pos.z - 22;
+            let targetX = getTrackCenterX(lookAheadZ, mapCfg) + npc.laneOffset;
+
+            for (const obs of obstacles) {
+                const dz = npc.pos.z - obs.z;
+                if (dz > 0 && dz < 42) {
+                    const distFromObs = targetX - obs.mesh.position.x;
+                    if (Math.abs(distFromObs) < obs.width * 0.75) {
+                        const dodgeDir = (obs.mesh.position.x > getTrackCenterX(obs.z, mapCfg)) ? -1 : 1;
+                        targetX = obs.mesh.position.x + dodgeDir * (obs.width * 0.85 + 3);
+                    }
+                }
+            }
+
+            const trackCx = getTrackCenterX(lookAheadZ, mapCfg);
+            const maxOffset = mapCfg.trackWidth / 2 - 3.2;
+            targetX = THREE.MathUtils.clamp(targetX, trackCx - maxOffset, trackCx + maxOffset);
+
+            const desiredYaw = Math.atan2(-(targetX - npc.pos.x), 22);
+            npc.yaw = THREE.MathUtils.lerp(npc.yaw, desiredYaw, 5.5 * dt);
+
+            const zDiff = npc.pos.z - carState.pos.z;
+            let rubberBand = 1.0;
+            if (zDiff > 90) rubberBand = 1.14;
+            else if (zDiff < -130) rubberBand = 0.88;
+
+            const targetSpd = Math.min(npc.baseMaxSpeed * rubberBand, playerStats.maxSpeed * 1.18);
+            npc.speed = THREE.MathUtils.lerp(npc.speed, targetSpd, 1.8 * dt);
+
+            const fwdX = -Math.sin(npc.yaw);
+            const fwdZ = -Math.cos(npc.yaw);
+            npc.pos.x += fwdX * npc.speed * dt;
+            npc.pos.z += fwdZ * npc.speed * dt;
+
+            let groundY = 0;
+            let slope = 0;
+            for (const r of ramps) {
+                if (npc.pos.x >= r.minX && npc.pos.x <= r.maxX && npc.pos.z <= r.startZ && npc.pos.z >= r.endZ) {
+                    const prog = (r.startZ - npc.pos.z) / r.length;
+                    const ry = prog * r.height;
+                    if (ry >= groundY) {
+                        groundY = ry;
+                        slope = Math.atan2(r.height, r.length);
+                    }
+                }
+            }
+
+            if (npc.pos.y <= groundY + 0.08 && npc.velY <= 0) {
+                npc.pos.y = groundY;
+                npc.isGrounded = true;
+                if (slope > 0) {
+                    npc.velY = Math.sin(slope) * npc.speed * 1.1;
+                    npc.pitch = slope;
+                } else {
+                    npc.velY = 0;
+                    npc.pitch = THREE.MathUtils.lerp(npc.pitch, 0, 10 * dt);
+                }
+            } else {
+                npc.isGrounded = false;
+                npc.velY -= 34 * dt;
+                npc.pos.y += npc.velY * dt;
+                npc.pitch = THREE.MathUtils.clamp(npc.velY * 0.015, -0.4, 0.5);
+            }
+
+            let npcBoosting = false;
+            for (const bp of boostPads) {
+                if (npc.pos.x >= bp.minX && npc.pos.x <= bp.maxX && npc.pos.z >= bp.minZ && npc.pos.z <= bp.maxZ) {
+                    npc.speed = targetSpd * 1.25;
+                    npcBoosting = true;
+                }
+            }
+
+            if (npc.isGrounded && Math.abs(desiredYaw - npc.yaw) > 0.08 && Math.random() < 0.45) {
+                spawnTireSmoke(npc.pos, npc.smokeColor, 1);
+            }
+
+            if (npc.pos.z <= -mapCfg.length) {
+                npc.finished = true;
+                npc.finishTime = raceElapsed;
+            }
+
+            npc.root.position.copy(npc.pos);
+            npc.root.rotation.set(npc.pitch, npc.yaw, 0, 'YXZ');
+            npc.vis.wheels.forEach(w => {
+                w.children[0].rotation.x -= npc.speed * dt * 1.8;
+                w.children[1].rotation.x -= npc.speed * dt * 1.8;
+            });
+            npc.vis.flameLeft.visible = npcBoosting;
+            npc.vis.flameRight.visible = npcBoosting;
+        });
+    }
+
+    // --- 9. CROSS-DEVICE REAL-TIME MULTIPLAYER SYNC (FIRESTORE) ---
+    function generateRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+    }
+
+    function clearRemoteRacers() {
+        Object.values(mpState.remoteRacers).forEach(r => {
+            if (r.root) scene.remove(r.root);
+        });
+        mpState.remoteRacers = {};
+    }
+
+    async function joinOrHostRoom(roomCode, isHost) {
+        if (!db || !currentUser) {
+            document.getElementById('mp-status-msg').textContent = 'Connecting to cloud servers... try again in a second.';
+            return;
+        }
+        const cleanCode = roomCode.trim().toUpperCase();
+        if (cleanCode.length < 4) {
+            document.getElementById('mp-status-msg').textContent = 'Enter a valid 4-character Room Code.';
+            return;
+        }
+
+        leaveMultiplayerRoom();
+        mpState.callsign = (document.getElementById('mp-callsign-input').value.trim().toUpperCase() || mpState.callsign);
+        saveProgress();
+
+        const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'mp_rooms', cleanCode);
+        if (isHost) {
+            await setDoc(roomDocRef, {
+                mapId: gameState.selectedMapId,
+                hostUid: currentUser.uid,
+                createdAt: Date.now()
+            });
+        } else {
+            const roomSnap = await getDoc(roomDocRef);
+            if (!roomSnap.exists()) {
+                document.getElementById('mp-status-msg').textContent = `Room "${cleanCode}" not found. Check the code!`;
+                return;
+            }
+            const rData = roomSnap.data();
+            if (rData.mapId && rData.mapId !== gameState.selectedMapId) {
+                gameState.selectedMapId = rData.mapId;
+                buildMapEnvironment(getActiveMap());
+                updateHudInfo();
+            }
+        }
+
+        mpState.active = true;
+        mpState.roomCode = cleanCode;
+
+        // Write initial player state into public room sub-collection
+        const myPlayerRef = doc(db, 'artifacts', appId, 'public', 'data', `mp_room_${cleanCode}`, currentUser.uid);
+        const cust = getCarCustomization(gameState.selectedCarId);
+        await setDoc(myPlayerRef, {
+            uid: currentUser.uid,
+            callsign: mpState.callsign,
+            carId: gameState.selectedCarId,
+            bodyColor: cust.bodyColor,
+            accentColor: cust.accentColor,
+            spoiler: cust.spoiler,
+            x: carState.pos.x,
+            y: carState.pos.y,
+            z: carState.pos.z,
+            yaw: carState.yaw,
+            pitch: carState.pitch,
+            speed: carState.speed,
+            boosting: false,
+            finished: false,
+            finishTime: 0,
+            updatedAt: Date.now()
+        });
+
+        // Subscribe to all racers in this room
+        const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `mp_room_${cleanCode}`);
+        mpState.unsubscribe = onSnapshot(playersCol, (snapshot) => {
+            const activeUids = new Set();
+            const rosterNames = [`★ ${mpState.callsign} (YOU)`];
+
+            snapshot.forEach(docSnap => {
+                const p = docSnap.data();
+                if (!p || p.uid === currentUser.uid) return;
+                // Ignore stale ghosts older than 30 seconds
+                if (Date.now() - (p.updatedAt || 0) > 30000) return;
+
+                activeUids.add(p.uid);
+                rosterNames.push(`● ${p.callsign || 'RIVAL'}`);
+
+                if (!mpState.remoteRacers[p.uid]) {
+                    const baseCar = CARS.find(c => c.id === p.carId) || CARS[0];
+                    const rCust = {
+                        bodyColor: p.bodyColor || '#10b981',
+                        finish: 'metallic',
+                        accentColor: p.accentColor || '#38bdf8',
+                        spoiler: p.spoiler || 'gt',
+                        rimColor: p.accentColor || '#38bdf8',
+                        smokeColor: '#38bdf8'
+                    };
+                    const vis = createCarVisuals(baseCar, rCust, true);
+                    const root = new THREE.Group();
+                    root.add(vis.group);
+                    scene.add(root);
+
+                    mpState.remoteRacers[p.uid] = {
+                        uid: p.uid,
+                        callsign: p.callsign || 'RIVAL',
+                        color: p.bodyColor || '#10b981',
+                        root,
+                        vis,
+                        targetPos: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 18),
+                        targetYaw: p.yaw || 0,
+                        targetPitch: p.pitch || 0,
+                        speed: p.speed || 0,
+                        boosting: !!p.boosting,
+                        finished: !!p.finished,
+                        finishTime: p.finishTime || 0
+                    };
+                } else {
+                    const r = mpState.remoteRacers[p.uid];
+                    r.targetPos.set(p.x || 0, p.y || 0, p.z || 18);
+                    r.targetYaw = p.yaw || 0;
+                    r.targetPitch = p.pitch || 0;
+                    r.speed = p.speed || 0;
+                    r.boosting = !!p.boosting;
+                    r.finished = !!p.finished;
+                    r.finishTime = p.finishTime || 0;
+                }
+            });
+
+            // Remove disconnected players
+            Object.keys(mpState.remoteRacers).forEach(uid => {
+                if (!activeUids.has(uid)) {
+                    scene.remove(mpState.remoteRacers[uid].root);
+                    delete mpState.remoteRacers[uid];
+                }
+            });
+
+            document.getElementById('mp-roster-list').innerHTML = rosterNames.map(n => `<div>${n}</div>`).join('');
+            document.getElementById('hud-mp-players').textContent = `${rosterNames.length} ONLINE`;
+        }, (err) => {
+            document.getElementById('mp-status-msg').textContent = 'Connection interrupted.';
+        });
+
+        document.getElementById('mp-active-box').classList.remove('hidden');
+        document.getElementById('mp-display-code').textContent = cleanCode;
+        document.getElementById('mp-status-msg').textContent = 'Connected! Share code with friends on any device.';
+        document.getElementById('hud-mp-banner').classList.remove('hidden');
+        document.getElementById('hud-mp-code').textContent = cleanCode;
+        document.getElementById('mp-live-dot').classList.remove('hidden');
+        spawnNPCRacers(); // Clears local AI bots when live multiplayer is active
+    }
+
+    function leaveMultiplayerRoom() {
+        if (mpState.unsubscribe) {
+            mpState.unsubscribe();
+            mpState.unsubscribe = null;
+        }
+        clearRemoteRacers();
+        mpState.active = false;
+        mpState.roomCode = null;
+        document.getElementById('mp-active-box').classList.add('hidden');
+        document.getElementById('hud-mp-banner').classList.add('hidden');
+        document.getElementById('mp-live-dot').classList.add('hidden');
+        document.getElementById('mp-status-msg').textContent = '';
+    }
+
+    function syncMultiplayerState(nowMs, isBoosting) {
+        if (!mpState.active || !db || !currentUser || !mpState.roomCode) return;
+        if (nowMs - mpState.lastSyncTime < 110) return; // ~9 updates/sec
+        mpState.lastSyncTime = nowMs;
+
+        const myPlayerRef = doc(db, 'artifacts', appId, 'public', 'data', `mp_room_${mpState.roomCode}`, currentUser.uid);
+        updateDoc(myPlayerRef, {
+            x: Number(carState.pos.x.toFixed(2)),
+            y: Number(carState.pos.y.toFixed(2)),
+            z: Number(carState.pos.z.toFixed(2)),
+            yaw: Number(carState.yaw.toFixed(3)),
+            pitch: Number(carState.pitch.toFixed(3)),
+            speed: Number(carState.speed.toFixed(1)),
+            boosting: isBoosting,
+            finished: gameState.raceFinished,
+            finishTime: Number(carState.raceTimer.toFixed(2)),
+            updatedAt: Date.now()
+        }).catch(() => {});
+    }
+
+    function updateRemoteRacersVisuals(dt) {
+        if (!mpState.active) return;
+        Object.values(mpState.remoteRacers).forEach(r => {
+            r.root.position.lerp(r.targetPos, 10 * dt);
+            r.root.rotation.set(r.targetPitch, r.targetYaw, 0, 'YXZ');
+            r.vis.flameLeft.visible = r.boosting;
+            r.vis.flameRight.visible = r.boosting;
+            r.vis.wheels.forEach(w => {
+                w.children[0].rotation.x -= r.speed * dt * 1.8;
+                w.children[1].rotation.x -= r.speed * dt * 1.8;
+            });
+        });
+    }
+
+    // --- 10. PLAYER PHYSICS, HIGH-IMPACT NITRO BOOST, STUNTS & POST-RACE LISTINGS ---
+    const carState = {
+        pos: new THREE.Vector3(0, 0, 18),
+        vel: new THREE.Vector3(0, 0, 0),
+        yaw: 0,
+        pitch: 0,
+        roll: 0,
+        speed: 0,
+        driftAngle: 0,
+        boost: 100,
+        wasBoosting: false,
+        isGrounded: true,
+        airTime: 0,
+        cameraShake: 0,
+        raceTimer: 0
+    };
+
+    const keys = { forward: false, backward: false, left: false, right: false, boost: false, drift: false };
+
+    window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.forward = true;
+        if (k === 's' || e.key === 'ArrowDown') keys.backward = true;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+        if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+        if (e.key === 'Shift') keys.boost = true;
+        if (e.key === ' ') keys.drift = true;
+        if (k === 'r' && !gameState.isPaused) triggerCarReset("MANUAL RESET");
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keys.forward = false;
+        if (k === 's' || e.key === 'ArrowDown') keys.backward = false;
+        if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+        if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+        if (e.key === 'Shift') keys.boost = false;
+        if (e.key === ' ') keys.drift = false;
+    });
+
+    function bindTouch(id, keyName) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const start = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('active'); };
+        const end = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchend', end, { passive: false });
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', end);
+    }
+    bindTouch('touch-left', 'left');
+    bindTouch('touch-right', 'right');
+    bindTouch('touch-gas', 'forward');
+    bindTouch('touch-brake', 'backward');
+    bindTouch('touch-boost', 'boost');
+    bindTouch('touch-drift', 'drift');
+
+    let popupTimeout;
+    function showStuntPopup(title, ptsText, colorClass = 'text-amber-400 neon-text-amber') {
+        const popup = document.getElementById('stunt-popup');
+        const titleEl = document.getElementById('stunt-title');
+        const ptsEl = document.getElementById('stunt-points');
+
+        titleEl.textContent = title;
+        titleEl.className = `font-display font-black text-2xl md:text-4xl tracking-wider uppercase ${colorClass}`;
+        ptsEl.textContent = ptsText;
+
+        popup.classList.remove('opacity-0', 'scale-90');
+        popup.classList.add('opacity-100', 'scale-100');
+
+        clearTimeout(popupTimeout);
+        popupTimeout = setTimeout(() => {
+            popup.classList.remove('opacity-100', 'scale-100');
+            popup.classList.add('opacity-0', 'scale-90');
+        }, 1600);
+    }
+
+    function addPoints(amount) {
+        gameState.points += Math.round(amount);
+        const ptsEl = document.getElementById('hud-points');
+        if (ptsEl) ptsEl.textContent = gameState.points.toLocaleString();
+        saveProgress();
+    }
+
+    function resetOrbs() {
+        orbs.forEach(o => { o.active = true; o.mesh.visible = true; });
+    }
+
+    function startFullRace() {
+        const mapCfg = getActiveMap();
+        buildMapEnvironment(mapCfg);
+        rebuildPlayerCar();
+
+        gameState.raceFinished = false;
+        document.getElementById('race-finish-modal').classList.add('hidden');
+        document.getElementById('nitro-vignette').style.opacity = '0';
+
+        carState.pos.set(0, 0, 18);
+        carState.vel.set(0, 0, 0);
+        carState.yaw = 0;
+        carState.pitch = 0;
+        carState.roll = 0;
+        carState.speed = 0;
+        carState.driftAngle = 0;
+        carState.boost = 100;
+        carState.wasBoosting = false;
+        carState.isGrounded = true;
+        carState.airTime = 0;
+        carState.raceTimer = 0;
+
+        spawnNPCRacers();
+        updateHudInfo();
+    }
+
+    function formatRaceTime(sec) {
+        const mins = Math.floor(sec / 60).toString().padStart(2, '0');
+        const rem = (sec % 60).toFixed(2).padStart(5, '0');
+        return `${mins}:${rem}`;
+    }
+
+    function handleRaceCompletion(mapCfg) {
+        gameState.isPaused = true;
+        gameState.raceFinished = true;
+        document.getElementById('nitro-vignette').style.opacity = '0';
+
+        // Build complete standings list (Player + NPCs or Remote Multiplayer Racers)
+        const entries = [{
+            name: `${mpState.callsign} (YOU)`,
+            isPlayer: true,
+            progressZ: carState.pos.z,
+            finished: true,
+            time: carState.raceTimer
+        }];
+
+        if (mpState.active) {
+            Object.values(mpState.remoteRacers).forEach(r => {
+                entries.push({
+                    name: r.callsign,
+                    isPlayer: false,
+                    progressZ: r.targetPos.z,
+                    finished: r.finished,
+                    time: r.finishTime
+                });
+            });
+        } else if (gameState.npcMode) {
+            npcRacers.forEach(npc => {
+                entries.push({
+                    name: npc.name,
+                    isPlayer: false,
+                    progressZ: npc.pos.z,
+                    finished: npc.finished,
+                    time: npc.finishTime
+                });
+            });
+        }
+
+        // Sort: finished racers by fastest time, unfinished racers by furthest Z progress
+        entries.sort((a, b) => {
+            if (a.finished && b.finished) return a.time - b.time;
+            if (a.finished) return -1;
+            if (b.finished) return 1;
+            return a.progressZ - b.progressZ;
+        });
+
+        const playerRank = entries.findIndex(e => e.isPlayer) + 1;
+        const diffBonus = mapCfg.difficulty === 'EXTREME' ? 750 : (mapCfg.difficulty === 'HARD' ? 450 : 200);
+        const rankBonus = (gameState.npcMode || mpState.active)
+            ? (playerRank === 1 ? 1200 : playerRank === 2 ? 750 : playerRank === 3 ? 450 : 200)
+            : 600;
+        const totalAward = rankBonus + diffBonus;
+
+        const prevBest = gameState.bestTimes[mapCfg.id];
+        if (!prevBest || carState.raceTimer < prevBest) {
+            gameState.bestTimes[mapCfg.id] = carState.raceTimer;
+        }
+
+        addPoints(totalAward);
+        playSFX('stunt');
+
+        const ordinal = playerRank === 1 ? '1ST' : playerRank === 2 ? '2ND' : playerRank === 3 ? '3RD' : `${playerRank}TH`;
+        document.getElementById('finish-headline').textContent = (gameState.npcMode || mpState.active)
+            ? `${ordinal} PLACE FINISH!`
+            : 'CIRCUIT COMPLETE!';
+        document.getElementById('finish-subtext').textContent = `+${totalAward.toLocaleString()} STUNT POINTS AWARDED & CLOUD SAVED`;
+
+        const listEl = document.getElementById('finish-standings-list');
+        listEl.innerHTML = entries.map((e, idx) => {
+            const posNum = idx + 1;
+            const timeLabel = e.finished ? formatRaceTime(e.time) : `${Math.max(0, Math.round((-e.progressZ / mapCfg.length) * 100))}% TRACK`;
+            return `
+                <div class="py-2.5 px-2 flex items-center justify-between text-xs sm:text-sm ${e.isPlayer ? 'bg-cyan-500/15 rounded-lg font-bold text-cyan-200' : 'text-slate-300'}">
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-display font-black w-6 ${posNum === 1 ? 'text-amber-400' : 'text-slate-400'}">#${posNum}</span>
+                        <span class="font-display">${e.name}</span>
+                    </div>
+                    <span class="font-mono text-xs ${e.finished ? 'text-emerald-300' : 'text-slate-400'}">${timeLabel}</span>
+                </div>
+            `;
+        }).join('');
+
+        document.getElementById('race-finish-modal').classList.remove('hidden');
+    }
+
+    function triggerCarReset(reason = "SHIELD RESET") {
+        spawnResetSparks(carState.pos);
+        playSFX('reset');
+
+        const flash = document.getElementById('flash-overlay');
+        flash.style.backgroundColor = '#38bdf8';
+        flash.style.opacity = '0.45';
+        setTimeout(() => { flash.style.opacity = '0'; }, 180);
+
+        const mapCfg = getActiveMap();
+        carState.cameraShake = 1.4;
+        const safeZ = Math.min(18, Math.ceil(carState.pos.z / 300) * 300 + 30);
+        const safeX = getTrackCenterX(safeZ, mapCfg);
+        carState.pos.set(safeX, 0, safeZ);
+        carState.vel.set(0, 0, 0);
+        carState.yaw = 0;
+        carState.pitch = 0;
+        carState.roll = 0;
+        carState.speed = 0;
+        carState.driftAngle = 0;
+        carState.boost = 100;
+        carState.isGrounded = true;
+        carState.airTime = 0;
+
+        showStuntPopup(reason, "CHECKPOINT RESPAWN", "text-cyan-400 neon-text-cyan");
+    }
+
+    function updatePhysics(dt, nowMs) {
+        if (gameState.isPaused) return;
+        const cfg = getComputedCarStats(gameState.selectedCarId);
+        const cust = getCarCustomization(gameState.selectedCarId);
+        const mapCfg = getActiveMap();
+
+        carState.raceTimer += dt;
+
+        // 1. Steering & Drift Mechanics
+        const turnFactor = Math.min(Math.abs(carState.speed) / 12, 1.0);
+        const reverseSign = carState.speed >= -0.5 ? 1 : -1;
+        const isDrifting = carState.isGrounded && Math.abs(carState.speed) > 22 && (keys.drift || (Math.abs(carState.speed) > cfg.maxSpeed * 0.72 && (keys.left || keys.right)));
+        const steerMult = keys.drift ? 1.32 : 1.0;
+
+        if (keys.left) {
+            carState.yaw += cfg.handling * steerMult * turnFactor * reverseSign * dt;
+            carState.roll = THREE.MathUtils.lerp(carState.roll, -0.13, 8 * dt);
+            if (isDrifting) carState.driftAngle = THREE.MathUtils.lerp(carState.driftAngle, 0.24, 7 * dt);
+        } else if (keys.right) {
+            carState.yaw -= cfg.handling * steerMult * turnFactor * reverseSign * dt;
+            carState.roll = THREE.MathUtils.lerp(carState.roll, 0.13, 8 * dt);
+            if (isDrifting) carState.driftAngle = THREE.MathUtils.lerp(carState.driftAngle, -0.24, 7 * dt);
+        } else {
+            carState.roll = THREE.MathUtils.lerp(carState.roll, 0, 8 * dt);
+        }
+
+        if (!isDrifting) {
+            carState.driftAngle = THREE.MathUtils.lerp(carState.driftAngle, 0, 9 * dt);
+        } else {
+            carState.boost = Math.min(100, carState.boost + 9 * dt);
+        }
+
+        // 2. HIGH-IMPACT NITRO BOOST SYSTEM
+        let isBoosting = false;
+        if (keys.boost && carState.boost > 1 && (keys.forward || carState.speed > 5)) {
+            isBoosting = true;
+            carState.boost = Math.max(0, carState.boost - cfg.nitroDrainRate * dt);
+        } else {
+            carState.boost = Math.min(100, carState.boost + 11 * dt);
+        }
+
+        // Ignition Kick + Audio Boom + Camera Shake on Nitro Activation
+        if (isBoosting && !carState.wasBoosting) {
+            playSFX('nitro_ignite');
+            carState.cameraShake = 0.65;
+            carState.speed += 12; // Instant torque surge
+        }
+        carState.wasBoosting = isBoosting;
+
+        // Visual Vignette + Continuous Micro-Shake while Boosting
+        const nitroVig = document.getElementById('nitro-vignette');
+        if (isBoosting) {
+            nitroVig.style.opacity = '1';
+            carState.cameraShake = Math.max(carState.cameraShake, 0.22);
+            spawnNitroTrail(carState.pos, cust.accentColor);
+        } else {
+            nitroVig.style.opacity = '0';
+        }
+
+        const effectiveMaxSpeed = cfg.maxSpeed + (isBoosting ? cfg.boostPower * 1.25 : 0);
+        const effectiveAccel = cfg.acceleration + (isBoosting ? cfg.boostPower * 1.9 : 0);
+
+        if (carState.isGrounded) {
+            if (keys.forward || isBoosting) {
+                carState.speed += effectiveAccel * dt;
+            } else if (keys.backward) {
+                carState.speed -= cfg.acceleration * 1.35 * dt;
+            } else {
+                carState.speed *= Math.pow(0.45, dt);
+            }
+            if (keys.drift) {
+                carState.speed *= Math.pow(0.84, dt);
+            }
+            carState.speed = THREE.MathUtils.clamp(carState.speed, -cfg.maxSpeed * 0.4, effectiveMaxSpeed);
+        } else {
+            carState.speed *= Math.pow(0.92, dt);
+        }
+
+        const moveYaw = carState.yaw - carState.driftAngle * 0.45;
+        const forwardX = -Math.sin(moveYaw);
+        const forwardZ = -Math.cos(moveYaw);
+
+        carState.pos.x += forwardX * carState.speed * dt;
+        carState.pos.z += forwardZ * carState.speed * dt;
+
+        // 3. Tire Drift Smoke
+        const isLaunchBurnout = carState.isGrounded && keys.forward && carState.speed > 2 && carState.speed < 24;
+        const isHardBraking = carState.isGrounded && keys.backward && carState.speed > 20;
+        if ((isDrifting || isLaunchBurnout || isHardBraking) && playerVisuals && cfg.style !== 'hover') {
+            const rearOffsetZ = playerVisuals.bodyLength * 0.32;
+            const rearOffsetX = playerVisuals.bodyWidth * 0.48;
+            const sinY = Math.sin(carState.yaw);
+            const cosY = Math.cos(carState.yaw);
+
+            const leftWheelPos = new THREE.Vector3(
+                carState.pos.x + sinY * rearOffsetZ - cosY * rearOffsetX,
+                carState.pos.y,
+                carState.pos.z + cosY * rearOffsetZ + sinY * rearOffsetX
+            );
+            const rightWheelPos = new THREE.Vector3(
+                carState.pos.x + sinY * rearOffsetZ + cosY * rearOffsetX,
+                carState.pos.y,
+                carState.pos.z + cosY * rearOffsetZ - sinY * rearOffsetX
+            );
+            spawnTireSmoke(leftWheelPos, cust.smokeColor, 1);
+            spawnTireSmoke(rightWheelPos, cust.smokeColor, 1);
+        }
+
+        // 4. Winding Track Bounds & Ramp Height Check
+        let groundY = 0;
+        let onRampSlope = 0;
+        const trackCenterX = getTrackCenterX(carState.pos.z, mapCfg);
+        const onTrackBounds = Math.abs(carState.pos.x - trackCenterX) <= mapCfg.trackWidth / 2 + 1.3 &&
+                              carState.pos.z <= 50 &&
+                              carState.pos.z >= -mapCfg.length - 80;
+
+        if (!onTrackBounds) {
+            groundY = -999;
+        } else {
+            for (const r of ramps) {
+                if (carState.pos.x >= r.minX && carState.pos.x <= r.maxX &&
+                    carState.pos.z <= r.startZ && carState.pos.z >= r.endZ) {
+                    const progress = (r.startZ - carState.pos.z) / r.length;
+                    const rampY = progress * r.height;
+                    if (rampY >= groundY) {
+                        groundY = rampY;
+                        onRampSlope = Math.atan2(r.height, r.length);
+                    }
+                }
+            }
+        }
+
+        const GRAVITY = 34;
+        if (carState.pos.y <= groundY + 0.08 && carState.vel.y <= 0 && groundY > -100) {
+            if (!carState.isGrounded && carState.airTime > 0.55) {
+                const stuntScore = Math.round(carState.airTime * 240);
+                addPoints(stuntScore);
+                carState.boost = Math.min(100, carState.boost + 32);
+                playSFX('stunt');
+                showStuntPopup(
+                    carState.airTime > 1.3 ? "INSANE SKY AIR!" : "STUNT JUMP!",
+                    `+${stuntScore} PTS`
+                );
+            }
+
+            carState.pos.y = groundY;
+            carState.isGrounded = true;
+            carState.airTime = 0;
+
+            if (onRampSlope > 0 && carState.speed > 10) {
+                carState.vel.y = Math.sin(onRampSlope) * carState.speed * 1.14;
+                carState.pitch = THREE.MathUtils.lerp(carState.pitch, onRampSlope, 12 * dt);
+            } else {
+                carState.vel.y = 0;
+                carState.pitch = THREE.MathUtils.lerp(carState.pitch, 0, 10 * dt);
+            }
+        } else {
+            carState.isGrounded = false;
+            carState.airTime += dt;
+            carState.vel.y -= GRAVITY * dt;
+            carState.pos.y += carState.vel.y * dt;
+            carState.pitch = THREE.MathUtils.clamp(carState.vel.y * 0.016, -0.45, 0.55);
+        }
+
+        // 5. Boost Pads Check
+        if (carState.isGrounded) {
+            for (const bp of boostPads) {
+                if (carState.pos.x >= bp.minX && carState.pos.x <= bp.maxX &&
+                    carState.pos.z >= bp.minZ && carState.pos.z <= bp.maxZ) {
+                    carState.speed = effectiveMaxSpeed + 26;
+                    carState.boost = Math.min(100, carState.boost + 45 * dt * 10);
+                    carState.cameraShake = 0.45;
+                    playSFX('pad');
+                }
+            }
+        }
+
+        // 6. Floating Orbs Collection
+        for (const orb of orbs) {
+            if (!orb.active) continue;
+            const dx = carState.pos.x - orb.mesh.position.x;
+            const dy = (carState.pos.y + 0.8) - orb.mesh.position.y;
+            const dz = carState.pos.z - orb.mesh.position.z;
+            if (dx * dx + dy * dy + dz * dz < 12.0) {
+                orb.active = false;
+                orb.mesh.visible = false;
+                addPoints(orb.value);
+                carState.boost = Math.min(100, carState.boost + 18);
+                playSFX('orb');
+                showStuntPopup("ENERGY ORB", `+${orb.value} PTS`, "text-amber-300 neon-text-amber");
+            }
+        }
+
+        // 7. Laser Barrier Collision -> Reset
+        for (const obs of obstacles) {
+            const halfW = obs.width / 2 + 0.85;
+            const halfD = obs.depth / 2 + 1.8;
+            if (Math.abs(carState.pos.x - obs.mesh.position.x) < halfW &&
+                Math.abs(carState.pos.z - obs.z) < halfD &&
+                carState.pos.y < obs.height) {
+                triggerCarReset("BARRIER IMPACT");
+                return;
+            }
+        }
+
+        // 8. Fall Off Track -> Reset
+        if (carState.pos.y < -14) {
+            triggerCarReset("OFF TRACK");
+            return;
+        }
+
+        // 9. Finish Line -> Pause Game & Show Standings Modal!
+        if (carState.pos.z <= -mapCfg.length) {
+            syncMultiplayerState(nowMs, isBoosting);
+            handleRaceCompletion(mapCfg);
+            return;
+        }
+
+        // Update 3D Player Mesh Transforms
+        const hoverBob = cfg.style === 'hover' ? Math.sin(nowMs * 0.006) * 0.14 : 0;
+        carGroup.position.set(carState.pos.x, carState.pos.y + hoverBob, carState.pos.z);
+        carGroup.rotation.set(carState.pitch, carState.yaw + carState.driftAngle * 0.55, carState.roll, 'YXZ');
+
+        if (playerVisuals) {
+            playerVisuals.wheels.forEach(w => {
+                w.children[0].rotation.x -= carState.speed * dt * 1.8;
+                w.children[1].rotation.x -= carState.speed * dt * 1.8;
+            });
+            playerVisuals.flameLeft.visible = isBoosting;
+            playerVisuals.flameRight.visible = isBoosting;
+            if (playerVisuals.nitroLight) {
+                playerVisuals.nitroLight.intensity = isBoosting ? (4.5 + Math.random() * 2.5) : 0;
+            }
+            if (isBoosting) {
+                const flicker = 1.0 + Math.random() * 0.95;
+                playerVisuals.flameLeft.scale.set(1.25, 1.25, flicker);
+                playerVisuals.flameRight.scale.set(1.25, 1.25, flicker);
+            }
+        }
+
+        dirLight.position.set(carState.pos.x + 80, 140, carState.pos.z + 60);
+        dirLight.target.position.copy(carState.pos);
+
+        // Update HUD & Race Standings
+        const kmh = Math.round(Math.abs(carState.speed) * 2.5);
+        document.getElementById('hud-speed').textContent = kmh;
+        document.getElementById('hud-boost-pct').textContent = `${Math.round(carState.boost)}%`;
+        document.getElementById('hud-boost-bar').style.width = `${carState.boost}%`;
+
+        const airInd = document.getElementById('hud-air-indicator');
+        airInd.style.opacity = (!carState.isGrounded && carState.airTime > 0.3) ? '1' : '0';
+
+        const mins = Math.floor(carState.raceTimer / 60).toString().padStart(2, '0');
+        const secs = (carState.raceTimer % 60).toFixed(1).padStart(4, '0');
+        document.getElementById('hud-timer').textContent = `${mins}:${secs}`;
+
+        const progPct = THREE.MathUtils.clamp(Math.round((-carState.pos.z / mapCfg.length) * 100), 0, 100);
+        document.getElementById('hud-progress-pct').textContent = `${progPct}%`;
+
+        const progBar = document.getElementById('track-progress-bar');
+        let rank = 1;
+        let totalRacers = 1;
+        let dotsHtml = `<div class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-cyan-400 border-2 border-white z-10 shadow" style="left: calc(${progPct}% - 6px);"></div>`;
+
+        if (mpState.active) {
+            const remotes = Object.values(mpState.remoteRacers);
+            totalRacers += remotes.length;
+            remotes.forEach(r => {
+                if (r.targetPos.z < carState.pos.z) rank++;
+                const rPct = THREE.MathUtils.clamp(Math.round((-r.targetPos.z / mapCfg.length) * 100), 0, 100);
+                dotsHtml += `<div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full opacity-90" style="background:${r.color}; left: calc(${rPct}% - 4px);"></div>`;
+            });
+            document.getElementById('hud-position').innerHTML = `${rank}<span class="text-xs text-slate-400">/${totalRacers}</span>`;
+        } else if (gameState.npcMode) {
+            totalRacers += npcRacers.length;
+            npcRacers.forEach(npc => {
+                if (npc.pos.z < carState.pos.z) rank++;
+                const npcPct = THREE.MathUtils.clamp(Math.round((-npc.pos.z / mapCfg.length) * 100), 0, 100);
+                dotsHtml += `<div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full opacity-85" style="background:${npc.color}; left: calc(${npcPct}% - 4px);"></div>`;
+            });
+            document.getElementById('hud-position').innerHTML = `${rank}<span class="text-xs text-slate-400">/${totalRacers}</span>`;
+        } else {
+            document.getElementById('hud-position').innerHTML = `SOLO`;
+        }
+        progBar.innerHTML = dotsHtml;
+
+        syncMultiplayerState(nowMs, isBoosting);
+        updateAtmosphericRain(dt, isBoosting);
+        updateEngineSound(Math.min(Math.abs(carState.speed) / cfg.maxSpeed, 1), isBoosting, isDrifting);
+    }
+
+    // --- 11. DYNAMIC CHASE CAMERA WITH HYPER-FOV NITRO WARP ---
+    const currentCamPos = new THREE.Vector3(0, 7, 28);
+    const currentLookAt = new THREE.Vector3(0, 2, 0);
+
+    function updateCamera(dt) {
+        const cfg = getComputedCarStats(gameState.selectedCarId);
+        const speedRatio = Math.min(Math.abs(carState.speed) / cfg.maxSpeed, 1.45);
+        const isBoosting = carState.wasBoosting;
+
+        // Dramatic FOV Zoom-Out during Nitro Boost (64 -> up to 96 deg)
+        const targetFov = 64 + speedRatio * 18 + (isBoosting ? 16 : 0);
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 7.5 * dt);
+        camera.updateProjectionMatrix();
+
+        // Pull camera slightly back during Nitro for extreme speed sensation
+        const distBehind = 10.5 + speedRatio * 2.0 + (isBoosting ? 2.4 : 0);
+        const heightAbove = 4.4 + speedRatio * 0.75 + (isBoosting ? 0.35 : 0);
+
+        const idealX = carState.pos.x + Math.sin(carState.yaw) * distBehind;
+        const idealY = Math.max(carState.pos.y + heightAbove, 2.5);
+        const idealZ = carState.pos.z + Math.cos(carState.yaw) * distBehind;
+
+        currentCamPos.lerp(new THREE.Vector3(idealX, idealY, idealZ), 9.0 * dt);
+
+        if (carState.cameraShake > 0) {
+            carState.cameraShake = Math.max(0, carState.cameraShake - dt * 2.8);
+            camera.position.set(
+                currentCamPos.x + (Math.random() - 0.5) * carState.cameraShake,
+                currentCamPos.y + (Math.random() - 0.5) * carState.cameraShake,
+                currentCamPos.z + (Math.random() - 0.5) * carState.cameraShake
+            );
+        } else {
+            camera.position.copy(currentCamPos);
+        }
+
+        const lookTarget = new THREE.Vector3(
+            carState.pos.x - Math.sin(carState.yaw) * 15,
+            carState.pos.y + 1.6,
+            carState.pos.z - Math.cos(carState.yaw) * 15
+        );
+        currentLookAt.lerp(lookTarget, 12 * dt);
+        camera.lookAt(currentLookAt);
+    }
+
+    // --- 12. UI RENDERERS: TRACK SELECTOR, 14-CAR GARAGE & CUSTOMIZATION STUDIO ---
+    function updateHudInfo() {
+        const cfg = getComputedCarStats(gameState.selectedCarId);
+        const mapCfg = getActiveMap();
+        const ptsEl = document.getElementById('hud-points');
+        const carNameEl = document.getElementById('hud-car-name');
+        const trackNameEl = document.getElementById('hud-track-name');
+        if (ptsEl) ptsEl.textContent = gameState.points.toLocaleString();
+        if (carNameEl) carNameEl.textContent = cfg.name;
+        if (trackNameEl) trackNameEl.textContent = mapCfg.name;
+    }
+
+    function renderTracksModal() {
+        const grid = document.getElementById('tracks-grid');
+        grid.innerHTML = '';
+        document.getElementById('toggle-npc-modal').textContent = `RIVALS: ${gameState.npcMode ? 'ON (4 AI)' : 'OFF (SOLO)'}`;
+
+        MAPS.forEach(m => {
+            const isSelected = gameState.selectedMapId === m.id;
+            const best = gameState.bestTimes[m.id];
+            const bestStr = best ? `${Math.floor(best / 60).toString().padStart(2, '0')}:${(best % 60).toFixed(1).padStart(4, '0')}` : '--:--.-';
+            const hexRail = '#' + m.railColor.toString(16).padStart(6, '0');
+
+            const card = document.createElement('div');
+            card.className = `rounded-2xl p-4 border transition flex flex-col justify-between ${
+                isSelected ? 'bg-purple-950/50 border-purple-400 shadow-lg shadow-purple-500/20' : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
+            }`;
+
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2 py-0.5 rounded border text-[10px] font-display font-bold ${m.diffColor}">${m.difficulty}</span>
+                        <span class="text-xs font-mono text-slate-400">${(m.length / 1000).toFixed(2)} KM</span>
+                    </div>
+                    <h3 class="font-display font-black text-base text-white mb-1 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${hexRail}; box-shadow:0 0 8px ${hexRail}"></span>
+                        ${m.name}
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-3 leading-relaxed">${m.desc}</p>
+                </div>
+                <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                    <div class="text-[11px] font-mono text-slate-400">BEST: <span class="text-cyan-300">${bestStr}</span></div>
+                    <button data-map-id="${m.id}" class="px-4 py-2 rounded-xl font-display font-bold text-xs transition ${
+                        isSelected ? 'bg-purple-500 text-white' : 'bg-slate-800 hover:bg-purple-600 text-slate-200'
+                    }">
+                        ${isSelected ? 'ACTIVE TRACK' : 'RACE TRACK'}
+                    </button>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        grid.querySelectorAll('button[data-map-id]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                gameState.selectedMapId = btn.getAttribute('data-map-id');
+                saveProgress();
+                startFullRace();
+                document.getElementById('tracks-modal').classList.add('hidden');
+                gameState.isPaused = false;
+            });
+        });
+    }
+
+    function renderGarage() {
+        document.getElementById('garage-balance').textContent = `${gameState.points.toLocaleString()} PTS`;
+        const grid = document.getElementById('garage-grid');
+        grid.innerHTML = '';
+
+        CARS.forEach(baseCar => {
+            const cfg = getComputedCarStats(baseCar.id);
+            const cust = getCarCustomization(baseCar.id);
+            const isUnlocked = gameState.unlockedCars.includes(baseCar.id);
+            const isEquipped = gameState.selectedCarId === baseCar.id;
+            const canAfford = gameState.points >= baseCar.price;
+
+            const speedPct = Math.min(100, Math.round((cfg.maxSpeed / 172) * 100));
+            const accelPct = Math.min(100, Math.round((cfg.acceleration / 125) * 100));
+            const handlePct = Math.min(100, Math.round((cfg.handling / 5.2) * 100));
+
+            const card = document.createElement('div');
+            card.className = `rounded-2xl p-4 border transition flex flex-col justify-between ${
+                isEquipped
+                    ? 'bg-cyan-950/50 border-cyan-400 shadow-lg shadow-cyan-500/20'
+                    : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
+            }`;
+
+            let actionBtnHtml = '';
+            if (isEquipped) {
+                actionBtnHtml = `<button disabled class="w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-display font-bold text-xs tracking-wider cursor-default">EQUIPPED</button>`;
+            } else if (isUnlocked) {
+                actionBtnHtml = `<button data-action="equip" data-id="${baseCar.id}" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-cyan-600 text-white font-display font-bold text-xs tracking-wider transition">SELECT CAR</button>`;
+            } else {
+                actionBtnHtml = `<button data-action="buy" data-id="${baseCar.id}" ${canAfford ? '' : 'disabled'} class="w-full py-2.5 rounded-xl font-display font-bold text-xs tracking-wider transition ${
+                    canAfford
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-amber-500/25'
+                        : 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                }">UNLOCK • ${baseCar.price.toLocaleString()} PTS</button>`;
+            }
+
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-display font-bold tracking-widest text-slate-400">${baseCar.tier}</span>
+                        <span class="w-4 h-4 rounded-full border border-white/40 shadow" style="background-color: ${cust.bodyColor}; box-shadow: 0 0 10px ${cust.bodyColor};"></span>
+                    </div>
+                    <h3 class="font-display font-black text-lg text-white mb-1">${baseCar.name}</h3>
+                    <p class="text-xs text-slate-400 mb-4 leading-relaxed">${baseCar.desc}</p>
+
+                    <div class="space-y-2 mb-5">
+                        <div>
+                            <div class="flex justify-between text-[10px] font-display text-slate-300 mb-0.5">
+                                <span>TOP SPEED</span><span>${Math.round(cfg.maxSpeed * 2.5)} KM/H</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400 rounded-full" style="width: ${speedPct}%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] font-display text-slate-300 mb-0.5">
+                                <span>ACCELERATION</span><span>${accelPct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-400 rounded-full" style="width: ${accelPct}%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] font-display text-slate-300 mb-0.5">
+                                <span>HANDLING</span><span>${handlePct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-purple-400 rounded-full" style="width: ${handlePct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>${actionBtnHtml}</div>
+            `;
+            grid.appendChild(card);
+        });
+
+        grid.querySelectorAll('button[data-action]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const action = btn.getAttribute('data-action');
+                const carId = btn.getAttribute('data-id');
+                const carObj = CARS.find(c => c.id === carId);
+                if (!carObj) return;
+
+                if (action === 'buy' && gameState.points >= carObj.price) {
+                    gameState.points -= carObj.price;
+                    gameState.unlockedCars.push(carId);
+                    gameState.selectedCarId = carId;
+                    playSFX('buy');
+                    saveProgress();
+                    rebuildPlayerCar();
+                    updateHudInfo();
+                    renderGarage();
+                } else if (action === 'equip') {
+                    gameState.selectedCarId = carId;
+                    playSFX('orb');
+                    saveProgress();
+                    rebuildPlayerCar();
+                    updateHudInfo();
+                    renderGarage();
+                }
+            });
+        });
+    }
+
+    function renderCustomizeStudio() {
+        const carId = gameState.selectedCarId;
+        const base = CARS.find(c => c.id === carId) || CARS[0];
+        const cust = getCarCustomization(carId);
+        const upg = getCarUpgrades(carId);
+
+        document.getElementById('garage-balance').textContent = `${gameState.points.toLocaleString()} PTS`;
+        document.getElementById('custom-car-label').textContent = base.name;
+
+        document.getElementById('cust-body-color').value = cust.bodyColor;
+        document.getElementById('cust-accent-color').value = cust.accentColor;
+        document.getElementById('cust-rim-color').value = cust.rimColor;
+
+        document.querySelectorAll('#cust-finish-btns button').forEach(b => {
+            const active = b.getAttribute('data-finish') === cust.finish;
+            b.className = `px-3 py-2 rounded-lg text-xs font-display font-bold border ${
+                active ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+            }`;
+        });
+
+        document.querySelectorAll('#cust-spoiler-btns button').forEach(b => {
+            const active = b.getAttribute('data-spoiler') === cust.spoiler;
+            b.className = `py-2 px-2 rounded-xl text-[11px] font-display font-bold border ${
+                active ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+            }`;
+        });
+
+        const tuningDefs = [
+            { key: 'speed', label: 'ENGINE BLOCK (TOP SPEED)', color: 'bg-cyan-400' },
+            { key: 'accel', label: 'TWIN TURBO (ACCELERATION)', color: 'bg-amber-400' },
+            { key: 'handling', label: 'RACING SLICKS (GRIP & DRIFT)', color: 'bg-purple-400' },
+            { key: 'nitro', label: 'HYPER-NITRO INJECTOR', color: 'bg-emerald-400' }
+        ];
+
+        const tuningList = document.getElementById('tuning-list');
+        tuningList.innerHTML = '';
+
+        tuningDefs.forEach(t => {
+            const lvl = upg[t.key] || 0;
+            const cost = 250 + lvl * 200;
+            const isMax = lvl >= 5;
+            const canAfford = gameState.points >= cost;
+
+            let pips = '';
+            for (let i = 1; i <= 5; i++) {
+                pips += `<div class="h-2 flex-1 rounded-full ${i <= lvl ? t.color : 'bg-slate-800'}"></div>`;
+            }
+
+            const row = document.createElement('div');
+            row.className = 'bg-slate-950/70 p-3 rounded-xl border border-slate-800/80';
+            row.innerHTML = `
+                <div class="flex justify-between items-center mb-2">
+                    <span class="font-display font-bold text-xs text-slate-200">${t.label}</span>
+                    <span class="font-mono text-xs text-slate-400">LVL ${lvl}/5</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="flex gap-1.5 flex-1">${pips}</div>
+                    <button data-upg="${t.key}" ${(isMax || !canAfford) ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-display font-bold text-[11px] transition ${
+                        isMax
+                            ? 'bg-slate-800 text-emerald-400 cursor-default'
+                            : canAfford
+                                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                                : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }">
+                        ${isMax ? 'MAXED' : `UPGRADE • ${cost}`}
+                    </button>
+                </div>
+            `;
+            tuningList.appendChild(row);
+        });
+
+        tuningList.querySelectorAll('button[data-upg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-upg');
+                const lvl = upg[key] || 0;
+                const cost = 250 + lvl * 200;
+                if (lvl < 5 && gameState.points >= cost) {
+                    gameState.points -= cost;
+                    upg[key] = lvl + 1;
+                    playSFX('buy');
+                    saveProgress();
+                    updateHudInfo();
+                    renderCustomizeStudio();
+                }
+            });
+        });
+    }
+
+    // Bind Live Customization Controls
+    document.getElementById('cust-body-color').addEventListener('input', (e) => {
+        getCarCustomization(gameState.selectedCarId).bodyColor = e.target.value;
+        saveProgress();
+        rebuildPlayerCar();
+    });
+
+    document.getElementById('cust-accent-color').addEventListener('input', (e) => {
+        getCarCustomization(gameState.selectedCarId).accentColor = e.target.value;
+        saveProgress();
+        rebuildPlayerCar();
+    });
+
+    document.getElementById('cust-rim-color').addEventListener('input', (e) => {
+        getCarCustomization(gameState.selectedCarId).rimColor = e.target.value;
+        saveProgress();
+        rebuildPlayerCar();
+    });
+
+    document.querySelectorAll('#cust-finish-btns button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            getCarCustomization(gameState.selectedCarId).finish = btn.getAttribute('data-finish');
+            saveProgress();
+            rebuildPlayerCar();
+            renderCustomizeStudio();
+        });
+    });
+
+    document.querySelectorAll('#cust-accent-presets button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const col = btn.getAttribute('data-color');
+            getCarCustomization(gameState.selectedCarId).accentColor = col;
+            saveProgress();
+            rebuildPlayerCar();
+            renderCustomizeStudio();
+        });
+    });
+
+    document.querySelectorAll('#cust-spoiler-btns button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            getCarCustomization(gameState.selectedCarId).spoiler = btn.getAttribute('data-spoiler');
+            saveProgress();
+            rebuildPlayerCar();
+            renderCustomizeStudio();
+        });
+    });
+
+    document.querySelectorAll('#cust-smoke-presets button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const smokeCol = btn.getAttribute('data-smoke');
+            getCarCustomization(gameState.selectedCarId).smokeColor = smokeCol;
+            saveProgress();
+            playSFX('orb');
+            spawnTireSmoke(carState.pos, smokeCol, 8);
+        });
+    });
+
+    document.getElementById('btn-reset-custom').addEventListener('click', () => {
+        delete gameState.customizations[gameState.selectedCarId];
+        saveProgress();
+        rebuildPlayerCar();
+        renderCustomizeStudio();
+    });
+
+    // Garage Tabs
+    document.getElementById('tab-dealership').addEventListener('click', () => {
+        document.getElementById('tab-dealership').className = 'px-4 py-2 rounded-lg font-display font-bold text-xs bg-cyan-500 text-slate-950 transition';
+        document.getElementById('tab-customize').className = 'px-4 py-2 rounded-lg font-display font-bold text-xs text-slate-300 hover:text-white transition';
+        document.getElementById('garage-grid').classList.remove('hidden');
+        document.getElementById('customize-panel').classList.add('hidden');
+        document.getElementById('customize-panel').classList.remove('grid');
+        renderGarage();
+    });
+
+    document.getElementById('tab-customize').addEventListener('click', () => {
+        document.getElementById('tab-customize').className = 'px-4 py-2 rounded-lg font-display font-bold text-xs bg-cyan-500 text-slate-950 transition';
+        document.getElementById('tab-dealership').className = 'px-4 py-2 rounded-lg font-display font-bold text-xs text-slate-300 hover:text-white transition';
+        document.getElementById('garage-grid').classList.add('hidden');
+        document.getElementById('customize-panel').classList.remove('hidden');
+        document.getElementById('customize-panel').classList.add('grid');
+        renderCustomizeStudio();
+    });
+
+    // Post-Race Modal Buttons: Try Again / Go Home / Next Track
+    document.getElementById('btn-finish-retry').addEventListener('click', () => {
+        startFullRace();
+        gameState.isPaused = false;
+    });
+
+    document.getElementById('btn-finish-home').addEventListener('click', () => {
+        document.getElementById('race-finish-modal').classList.add('hidden');
+        document.getElementById('start-modal').classList.remove('hidden');
+        gameState.isPaused = true;
+    });
+
+    document.getElementById('btn-finish-next').addEventListener('click', () => {
+        const curIdx = MAPS.findIndex(m => m.id === gameState.selectedMapId);
+        const nextIdx = (curIdx + 1) % MAPS.length;
+        gameState.selectedMapId = MAPS[nextIdx].id;
+        saveProgress();
+        startFullRace();
+        gameState.isPaused = false;
+    });
+
+    // Multiplayer Lobby Handlers
+    document.getElementById('mp-callsign-input').value = mpState.callsign;
+
+    document.getElementById('btn-multiplayer').addEventListener('click', () => {
+        gameState.isPaused = true;
+        document.getElementById('multiplayer-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('mode-open-mp').addEventListener('click', async () => {
+        await initAudio();
+        document.getElementById('start-modal').classList.add('hidden');
+        document.getElementById('multiplayer-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-mp').addEventListener('click', () => {
+        document.getElementById('multiplayer-modal').classList.add('hidden');
+        if (document.getElementById('start-modal').classList.contains('hidden')) {
+            gameState.isPaused = false;
+        }
+    });
+
+    document.getElementById('btn-mp-create').addEventListener('click', async () => {
+        await initAudio();
+        const code = generateRoomCode();
+        await joinOrHostRoom(code, true);
+    });
+
+    document.getElementById('btn-mp-join').addEventListener('click', async () => {
+        await initAudio();
+        const code = document.getElementById('mp-room-input').value;
+        await joinOrHostRoom(code, false);
+    });
+
+    document.getElementById('btn-mp-copy').addEventListener('click', () => {
+        if (!mpState.roomCode) return;
+        const tempInput = document.createElement('input');
+        tempInput.value = mpState.roomCode;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        document.getElementById('mp-status-msg').textContent = `Copied Room Code "${mpState.roomCode}" to clipboard!`;
+    });
+
+    document.getElementById('btn-mp-race-now').addEventListener('click', () => {
+        document.getElementById('multiplayer-modal').classList.add('hidden');
+        startFullRace();
+        gameState.isPaused = false;
+    });
+
+    document.getElementById('btn-mp-leave').addEventListener('click', () => {
+        leaveMultiplayerRoom();
+        spawnNPCRacers();
+    });
+
+    // Start Modal Mode Toggles
+    function updateModeButtons() {
+        const rBtn = document.getElementById('mode-race');
+        const sBtn = document.getElementById('mode-solo');
+        if (gameState.npcMode) {
+            rBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-cyan-500/25 border-2 border-cyan-400 font-display font-bold text-xs text-cyan-200 transition';
+            sBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-slate-900/80 border border-slate-700 font-display font-bold text-xs text-slate-400 hover:text-white transition';
+        } else {
+            sBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-cyan-500/25 border-2 border-cyan-400 font-display font-bold text-xs text-cyan-200 transition';
+            rBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-slate-900/80 border border-slate-700 font-display font-bold text-xs text-slate-400 hover:text-white transition';
+        }
+    }
+    updateModeButtons();
+
+    document.getElementById('mode-race').addEventListener('click', () => {
+        gameState.npcMode = true;
+        saveProgress();
+        updateModeButtons();
+    });
+
+    document.getElementById('mode-solo').addEventListener('click', () => {
+        gameState.npcMode = false;
+        saveProgress();
+        updateModeButtons();
+    });
+
+    document.getElementById('toggle-npc-modal').addEventListener('click', () => {
+        gameState.npcMode = !gameState.npcMode;
+        saveProgress();
+        updateModeButtons();
+        spawnNPCRacers();
+        renderTracksModal();
+    });
+
+    // Navigation & Modal Open / Close Handlers
+    document.getElementById('btn-home').addEventListener('click', () => {
+        gameState.isPaused = true;
+        document.getElementById('nitro-vignette').style.opacity = '0';
+        document.getElementById('start-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', async () => {
+        await initAudio();
+        document.getElementById('start-modal').classList.add('hidden');
+        startFullRace();
+        gameState.isPaused = false;
+    });
+
+    document.getElementById('btn-tracks').addEventListener('click', () => {
+        gameState.isPaused = true;
+        renderTracksModal();
+        document.getElementById('tracks-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-tracks').addEventListener('click', () => {
+        document.getElementById('tracks-modal').classList.add('hidden');
+        if (document.getElementById('start-modal').classList.contains('hidden')) {
+            gameState.isPaused = false;
+        }
+    });
+
+    document.getElementById('btn-garage').addEventListener('click', () => {
+        gameState.isPaused = true;
+        renderGarage();
+        renderCustomizeStudio();
+        document.getElementById('garage-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-garage').addEventListener('click', () => {
+        document.getElementById('garage-modal').classList.add('hidden');
+        if (document.getElementById('start-modal').classList.contains('hidden')) {
+            gameState.isPaused = false;
+        }
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        if (!gameState.isPaused) triggerCarReset("MANUAL RESET");
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', async () => {
+        await initAudio();
+        gameState.soundEnabled = !gameState.soundEnabled;
+        document.getElementById('icon-sound-on').classList.toggle('hidden', !gameState.soundEnabled);
+        document.getElementById('icon-sound-off').classList.toggle('hidden', gameState.soundEnabled);
+    });
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Initialize default map, car & cloud save backend on load
+    buildMapEnvironment(getActiveMap());
+    rebuildPlayerCar();
+    updateHudInfo();
+    initCloudBackend();
+
+    // --- 13. MAIN ANIMATION LOOP ---
+    let lastTime = performance.now();
+    let lightningTimer = 4.5;
+
+    function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        const elapsed = now * 0.001;
+        for (const orb of orbs) {
+            if (!orb.active) continue;
+            orb.mesh.rotation.y += 2.2 * dt;
+            orb.mesh.position.y = orb.baseY + Math.sin(elapsed * 3.2 + orb.phase) * 0.35;
+        }
+
+        for (const obs of obstacles) {
+            if (obs.moveRange > 0) {
+                obs.mesh.position.x = obs.baseX + Math.sin(elapsed * obs.moveSpeed + obs.phase) * obs.moveRange;
+            }
+        }
+
+        lightningTimer -= dt;
+        if (lightningTimer <= 0) {
+            triggerLightning();
+            const rate = getActiveMap().lightningRate || 8;
+            lightningTimer = rate * (0.65 + Math.random() * 0.8);
+        }
+
+        updatePhysics(dt, now);
+        updateNPCRacers(dt, carState.raceTimer);
+        updateRemoteRacersVisuals(dt);
+        updateSmokeParticles(dt);
+        updateNitroParticles(dt);
+        updateSparkParticles(dt);
+        updateCamera(dt);
+
+        renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+        lastTime = performance.now();
+        animate(lastTime);
+    };
+    </script>
+</body>
+</html>
